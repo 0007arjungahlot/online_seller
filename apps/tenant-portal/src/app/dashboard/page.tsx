@@ -3,7 +3,7 @@
 import { useState } from "react";
 import {
   TrendingUp, ShoppingBag, Clock, Star, AlertTriangle,
-  Plus, Eye, MessageSquare, ArrowUpRight, RefreshCw,
+  Plus, Eye, MessageSquare, ArrowUpRight, RefreshCw, Info, X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,28 @@ function KPICard({
 }
 
 // ── Custom recharts tooltip ───────────────────────────────────────────────
+function InfoPopover({ description }: { description: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button onClick={() => setOpen(v => !v)}
+        className="w-5 h-5 rounded-full bg-muted/60 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
+        aria-label="Chart info">
+        <Info size={11} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-7 z-50 w-60 bg-popover border border-border rounded-xl shadow-xl p-3">
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <p className="text-xs font-semibold text-foreground">About this chart</p>
+            <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground shrink-0"><X size={12} /></button>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
   return (
@@ -246,13 +268,13 @@ export default function DashboardPage() {
             <h2 className="text-sm font-semibold text-foreground font-display">Revenue — Last 7 Days</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Daily revenue trend</p>
           </div>
-          <Badge
-            variant="secondary"
-            className="text-xs bg-accent/10 text-accent border-accent/20 border gap-1"
-          >
-            <TrendingUp size={10} />
-            +12% vs last week
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="text-xs bg-accent/10 text-accent border-accent/20 border gap-1">
+              <TrendingUp size={10} />
+              +12% vs last week
+            </Badge>
+            <InfoPopover description="Shows your store's daily revenue for the past 7 days. Use this to spot your best-performing days and track week-over-week sales trends." />
+          </div>
         </div>
         <ResponsiveContainer width="100%" height={180}>
           <AreaChart data={chartData} margin={{ top: 0, right: 0, left: -24, bottom: 0 }}>

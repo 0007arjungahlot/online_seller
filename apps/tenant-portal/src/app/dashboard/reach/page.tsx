@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, Users, Send, Calendar, ChevronDown } from "lucide-react";
+import { MessageSquare, Users, Send, Calendar, ChevronDown, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -251,12 +251,30 @@ function DiscountBlastTab() {
 // Reach Customers Page
 // ============================================================
 export default function ReachCustomersPage() {
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = () => { setRefreshing(true); setTimeout(() => setRefreshing(false), 1200); };
   return (
     <TenantLayout>
-      <div className="mb-5">
-        <h1 className="text-xl font-bold text-foreground">Reach Customers</h1>
-        <p className="text-sm text-muted-foreground">Send WhatsApp messages to your customers.</p>
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-foreground">Reach Customers</h1>
+          <p className="text-sm text-muted-foreground">Send WhatsApp messages to your customers.</p>
+        </div>
+        <button onClick={handleRefresh} disabled={refreshing}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-3 py-2 transition-all hover:border-primary/40 cursor-pointer disabled:opacity-50 shrink-0"
+          aria-label="Refresh">
+          <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </button>
       </div>
+
+      {refreshing ? (
+        <div className="space-y-3">
+          <div className="h-10 bg-muted/50 animate-pulse rounded-xl" />
+          <div className="h-48 bg-muted/40 animate-pulse rounded-xl" />
+          <div className="h-32 bg-muted/40 animate-pulse rounded-xl" />
+        </div>
+      ) : (<>
 
       <Tabs defaultValue="send" className="w-full">
         <TabsList className="bg-card border border-border w-full mb-5">
@@ -276,6 +294,7 @@ export default function ReachCustomersPage() {
           <DiscountBlastTab />
         </TabsContent>
       </Tabs>
+      </>)}
     </TenantLayout>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { HelpCircle, Send, CheckCircle2, Bug, Lightbulb, CreditCard, MessageCircle, Mail, BookOpen, ExternalLink } from "lucide-react";
+import { HelpCircle, Send, CheckCircle2, Bug, Lightbulb, CreditCard, MessageCircle, Mail, BookOpen, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +33,8 @@ export default function HelpPage() {
   const [preference, setPreference] = useState("whatsapp");
   const [submitted, setSubmitted] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = () => { setRefreshing(true); setTimeout(() => setRefreshing(false), 1200); };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,9 +48,17 @@ export default function HelpPage() {
   return (
     <TenantLayout>
       {/* Header */}
-      <div className="mb-6 animate-fade-in-up">
-        <h1 className="text-[1.25rem] font-bold text-foreground font-display flex items-center gap-2"><HelpCircle size={20} className="text-primary" />Help & Support</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Report issues, request features, or browse common questions.</p>
+      <div className="mb-6 animate-fade-in-up flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[1.25rem] font-bold text-foreground font-display flex items-center gap-2"><HelpCircle size={20} className="text-primary" />Help &amp; Support</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Report issues, request features, or browse common questions.</p>
+        </div>
+        <button onClick={handleRefresh} disabled={refreshing}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-3 py-2 transition-all hover:border-primary/40 cursor-pointer disabled:opacity-50 shrink-0"
+          aria-label="Refresh help">
+          <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
