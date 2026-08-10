@@ -1,0 +1,12 @@
+{
+  "name": "open-seller-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "lightningcss-win32-x64-msvc": "^1.33.0"
+  }
+}
