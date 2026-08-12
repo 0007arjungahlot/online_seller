@@ -6,7 +6,8 @@
 ## Architecture Overview
 
 ```
-tenants ──┬── accounts          (users, staff, customers)
+tenants ──┬── users             (owner, staff, developer — authenticated)
+          ├── customers         (end buyers — phone-identified, no login required)
           ├── catalog           (products, SKUs, inventory)
           ├── categories        (product taxonomy)
           ├── orders            (transactions + line items JSONB)
@@ -18,7 +19,7 @@ tenants ──┬── accounts          (users, staff, customers)
 ```
 
 All tables carry a `tenant_id UUID NOT NULL` foreign key → `tenants.id`.  
-RLS policies enforce `tenant_id = auth.uid()` (or developer role bypass) at the DB level.
+RLS policies enforce `tenant_id = (SELECT tenant_id FROM users WHERE auth_uid = auth.uid())` (or developer role bypass) at the DB level.
 
 ---
 
@@ -32,7 +33,7 @@ CREATE TABLE tenants (
   custom_domain     TEXT UNIQUE,                 -- "shop.sharmabazaar.com"
   status            TEXT NOT NULL DEFAULT 'trial'
                       CHECK (status IN ('active','trial','suspended','locked')),
-  owner_id          UUID NOT NULL REFERENCES accounts(id),
+  owner_id          UUID NOT NULL REFERENCES users(id),
   social_links      JSONB DEFAULT '{}',          -- {youtube,instagram,facebook}
   created_at        TIMESTAMPTZ DEFAULT now(),
   updated_at        TIMESTAMPTZ DEFAULT now()
@@ -46,26 +47,29 @@ CREATE TABLE tenants (
 
 ---
 
-## 2 · `accounts`
+## 2 · `users`
+
+Authenticated platform principals — developers, store owners, and staff. These are the people who log in via Supabase Auth.
 
 ```sql
-CREATE TABLE accounts (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id   UUID REFERENCES tenants(id) ON DELETE CASCADE,  -- NULL for developers/admins
-  auth_uid    UUID UNIQUE,                                     -- Supabase auth.users.id
-  email       TEXT,
-  phone       TEXT,                                            -- WhatsApp number / lookup key
-  name        TEXT NOT NULL,
-  role        TEXT NOT NULL DEFAULT 'customer'
-                CHECK (role IN ('developer','owner','staff','customer')),
-  permissions JSONB DEFAULT '[]',                              -- staff access control (e.g. ['manage_orders'])
-  cart        JSONB DEFAULT '[]',                              -- array of catalog IDs
-  wishlist    JSONB DEFAULT '[]',                              -- array of catalog IDs saved for later
-  saved_addresses JSONB DEFAULT '[]',                          -- array of address objects
-  requests    JSONB DEFAULT '[]',                              -- user feedback IDs, restock & catalog requests
-  is_active   BOOLEAN DEFAULT true,
-  created_at  TIMESTAMPTZ DEFAULT now()
+CREATE TABLE users (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id     UUID REFERENCES tenants(id) ON DELETE CASCADE,  -- NULL for developers
+  auth_uid      UUID UNIQUE NOT NULL,                           -- Supabase auth.users.id
+  email         TEXT,
+  phone         TEXT,                                           -- optional contact number
+  name          TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'staff'
+                  CHECK (role IN ('developer','owner','staff')),
+  permissions   JSONB DEFAULT '[]',                             -- e.g. ['manage_orders','manage_catalog']
+  is_active     BOOLEAN DEFAULT true,
+  last_login_at TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ DEFAULT now(),
+  updated_at    TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE INDEX idx_users_tenant ON users(tenant_id);
+CREATE INDEX idx_users_auth_uid ON users(auth_uid);
 ```
 
 **Roles explained:**
@@ -74,12 +78,53 @@ CREATE TABLE accounts (
 |---|---|
 | `developer` | Platform admin (your team), `tenant_id = NULL` |
 | `owner` | Merchant who owns the store |
-| `staff` | Staff added by owner |
-| `customer` | End buyer — phone is the primary key, no login required |
+| `staff` | Staff added by owner, access controlled via `permissions` |
 
 **Notes:**
-- Customers are identified by `phone` (WhatsApp); `auth_uid` is `NULL` for them
 - `tenant_id = NULL` on developers allows them to query across all tenants
+- `auth_uid` is always required — use Supabase Auth invite flow for staff onboarding
+
+---
+
+## 2b · `customers`
+
+End buyers identified by phone number (WhatsApp). No login required — a customer record is created lazily on their first order.
+
+```sql
+CREATE TABLE customers (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id        UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  phone            TEXT NOT NULL,                              -- primary identifier (WhatsApp number)
+  name             TEXT,                                       -- filled from first order
+  email            TEXT,                                       -- optional, for email receipts
+  cart             UUID[] DEFAULT '{}',                        -- array of catalog IDs (products added to cart)
+  wishlist         UUID[] DEFAULT '{}',                        -- array of catalog IDs saved for later
+  saved_addresses  JSONB DEFAULT '[]',                         -- [{label, line1, line2, city, state, pin}]
+  requests         JSONB DEFAULT '[]',                         -- restock/out-of-stock requests: [{catalog_id, product_name, requested_at}]
+  credits_balance  INTEGER DEFAULT 0,                          -- loyalty credit units (160 = ₹10)
+  tags             TEXT[] DEFAULT '{}',                        -- e.g. ['vip','bulk_buyer'] for segmentation
+  notes            TEXT,                                       -- merchant's internal notes on this customer
+  last_order_at    TIMESTAMPTZ,                                -- denormalised for inactive-customer queries
+  total_orders     INTEGER DEFAULT 0,                          -- denormalised order count
+  total_spent      NUMERIC(12,2) DEFAULT 0,                    -- denormalised lifetime value
+  is_active        BOOLEAN DEFAULT true,
+  created_at       TIMESTAMPTZ DEFAULT now(),
+  updated_at       TIMESTAMPTZ DEFAULT now(),
+  UNIQUE (tenant_id, phone)                                    -- one record per phone per store
+);
+
+CREATE INDEX idx_customers_tenant ON customers(tenant_id);
+CREATE INDEX idx_customers_phone ON customers(tenant_id, phone);
+CREATE INDEX idx_customers_last_order ON customers(tenant_id, last_order_at);
+```
+
+**Notes:**
+- `phone` is the lookup key — always normalise to E.164 format (e.g. `+919876543210`) before insert
+- `cart` and `wishlist` store `UUID[]` arrays of `catalog.id` values; resolve full product details at read time
+- `requests` holds customer-submitted restock alerts: when a product is `sold_out` or `out_of_stock`, the customer can request it and the merchant sees it in the dashboard
+- `credits_balance` is a fast-read denormalised total; individual movements are traced in `transactions`
+- `tags` enables WhatsApp blast audience segmentation (e.g. "all VIP customers")
+- `last_order_at`, `total_orders`, `total_spent` are updated via trigger or application layer on each new order
 
 ---
 
@@ -143,7 +188,7 @@ CREATE TABLE categories (
 CREATE TABLE orders (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id       UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  customer_id     UUID REFERENCES accounts(id),
+  customer_id     UUID REFERENCES customers(id),          -- NULL until customer record is created
   customer_name   TEXT NOT NULL,
   customer_phone  TEXT NOT NULL,           -- denormalised for fast lookup
   address         JSONB NOT NULL,          -- {line1,line2,city,state,pin}
@@ -169,6 +214,7 @@ CREATE TABLE orders (
 );
 
 CREATE INDEX idx_orders_tenant ON orders(tenant_id);
+CREATE INDEX idx_orders_customer ON orders(customer_id);
 CREATE INDEX idx_orders_customer_phone ON orders(tenant_id, customer_phone);
 CREATE INDEX idx_orders_status ON orders(tenant_id, status);
 ```
@@ -362,7 +408,7 @@ CREATE TABLE msg_templates (
   is_system        BOOLEAN DEFAULT false,        -- true = created by developer, shared across tenants
   send_count       INTEGER DEFAULT 0,            -- total times this template was dispatched
   last_used_at     TIMESTAMPTZ,
-  created_by       UUID REFERENCES accounts(id),
+  created_by       UUID REFERENCES users(id),
   created_at       TIMESTAMPTZ DEFAULT now(),
   updated_at       TIMESTAMPTZ DEFAULT now(),
 
@@ -471,7 +517,7 @@ CREATE TABLE reviews (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id   UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   product_id  UUID NOT NULL REFERENCES catalog(id) ON DELETE CASCADE,
-  customer_id UUID REFERENCES accounts(id),
+  customer_id UUID REFERENCES customers(id),
   rating      INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
   comment     TEXT,
   images      TEXT[] DEFAULT '{}',
@@ -494,36 +540,44 @@ CREATE INDEX idx_reviews_product ON reviews(product_id);
 ## Cross-Table RLS Summary
 
 ```sql
--- Tenants can only see their own rows
+-- Tenants can only see their own rows (reads tenant_id from users table)
 CREATE POLICY tenant_isolation ON catalog
-  USING (tenant_id = (SELECT tenant_id FROM accounts WHERE auth_uid = auth.uid()));
+  USING (tenant_id = (SELECT tenant_id FROM users WHERE auth_uid = auth.uid()));
 
 -- Developers (role='developer') bypass isolation
 CREATE POLICY developer_bypass ON catalog
-  USING ((SELECT role FROM accounts WHERE auth_uid = auth.uid()) = 'developer');
+  USING ((SELECT role FROM users WHERE auth_uid = auth.uid()) = 'developer');
+
+-- Customers (storefront access) — matched by session phone claim
+CREATE POLICY customer_own_data ON customers
+  USING (phone = current_setting('app.customer_phone', true));
 ```
 
 Same pattern applied to: `orders`, `transactions`, `subscriptions`, `configurations`, `msg_templates`, `categories`.
+
+> [!NOTE]
+> `users` is used for all merchant-facing RLS (dashboard, staff panel). `customers` RLS uses a custom session variable `app.customer_phone` set at the start of storefront API calls — since customers do not have Supabase Auth accounts.
 
 ---
 
 ## Migration Order
 
 ```
-1. accounts       (no FK deps)
-2. tenants        (FK → accounts.owner_id)
-3. subscriptions  (FK → tenants)
-4. categories     (FK → tenants)
-5. catalog        (FK → tenants, categories)
-6. reviews        (FK → tenants, catalog, accounts)
-7. orders         (FK → tenants, accounts)
-8. transactions   (FK → tenants, orders)
-9. promotions     (FK → tenants)
-10. configurations (FK → tenants)
-11. msg_templates (FK → tenants, accounts)
+1. users          (no FK deps — replaces accounts for authenticated principals)
+2. tenants        (FK → users.owner_id)
+3. customers      (FK → tenants)
+4. subscriptions  (FK → tenants)
+5. categories     (FK → tenants)
+6. catalog        (FK → tenants, categories)
+7. reviews        (FK → tenants, catalog, customers)
+8. orders         (FK → tenants, customers)
+9. transactions   (FK → tenants, orders)
+10. promotions    (FK → tenants)
+11. configurations (FK → tenants)
+12. msg_templates (FK → tenants, users)
 ```
 
 > [!WARNING]
-> `tenants` and `accounts` have a circular FK (`tenants.owner_id → accounts.id` and `accounts.tenant_id → tenants.id`). Resolve by: creating `accounts` first without the FK constraint, then creating `tenants`, then adding the FK with `ALTER TABLE`.
+> `tenants` and `users` have a circular FK (`tenants.owner_id → users.id` and `users.tenant_id → tenants.id`). Resolve by: creating `users` first without the FK constraint, then creating `tenants`, then adding the FK with `ALTER TABLE ALTER COLUMN owner_id SET NOT NULL` after both tables exist.
 
 
