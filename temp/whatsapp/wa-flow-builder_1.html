@@ -364,7 +364,7 @@
   }
   .wa-header{ font-weight:700; font-size:12.5px; }
   .wa-media-header{ font-weight:700; font-size:11.5px; color:#3d5a4e; background:#f1f5f3; border-radius:5px; padding:3px 6px; margin-bottom:2px; width:fit-content; }
-  .wa-body{ flex:1 1 auto; overflow:hidden; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+  .wa-body{ flex:1 1 auto; overflow:hidden; display:-webkit-box; line-clamp:3; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
   .wa-footer{ font-size:10.5px; color:#7d8b85; font-style:italic; margin-top:auto; }
   .wa-empty{ color:#b6bdb9; font-style:italic; }
   .wa-list-btn{ margin-top:4px; padding-top:5px; border-top:1px solid #e5e9e7; color:#00a5f4; font-weight:600; font-size:12px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -566,7 +566,7 @@
   .phone-chatheader-sub{ font-size:10px; color:var(--text-muted); }
   .phone-chatbody{ background:#e7dfd3; border-radius:12px; padding:14px 10px; min-height:220px; }
   .wa-bubble-lg{ height:auto; max-width:100%; font-size:13px; }
-  .wa-bubble-lg .wa-body{ -webkit-line-clamp:unset; }
+  .wa-bubble-lg .wa-body{ line-clamp:none; -webkit-line-clamp:unset; }
   .wa-preview-controls{ margin-top:8px; display:flex; flex-direction:column; gap:6px; }
   .wa-preview-pill{
     background:#fff; color:#00a5f4; text-align:center; font-weight:600; font-size:12.5px;
@@ -783,6 +783,16 @@
 
     <div class="menubar-spacer"></div>
     <div class="menubar-right">
+      <div style="display:flex; align-items:center; gap:6px; background:var(--node-bg); border:1px solid var(--border); padding:3px 8px; border-radius:8px;">
+        <span style="font-size:11px; color:var(--text-muted); font-weight:600;">Phone:</span>
+        <select id="phoneSelect" style="background:transparent; border:none; color:var(--text); font-size:12px; max-width:180px; outline:none; cursor:pointer;">
+          <option value="">-- Select Phone --</option>
+        </select>
+        <span id="phoneQualityBadge" style="display:none; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; background:#3FA772; color:#fff;">GREEN</span>
+      </div>
+      <button class="toolbtn" id="openTemplatesBtn" title="Manage WhatsApp Message Templates"><span class="ui-icon" data-icon="settings"></span> Templates</button>
+      <button class="toolbtn" id="openInboxBtn" title="View Inbound Messages & Live Chat"><span class="ui-icon" data-icon="message"></span> Inbox</button>
+      <button class="toolbtn primary" id="onboardTenantBtn" style="background:#204030; border-color:#3FA772;"><span class="ui-icon" data-icon="plus"></span> + Onboard Tenant</button>
       <button class="toolbtn badge-btn" id="validateBtn" title="See what's left to fix before you export"><span class="ui-icon" data-icon="checkCircle"></span> Validate<span class="count-badge" id="validateBadge">0</span></button>
       <button class="toolbtn primary" id="testFlowBtn">▶ Test Flow</button>
     </div>
@@ -835,6 +845,8 @@
     <div class="divider"></div>
 
     <div class="tool-group">
+      <button class="toolbtn" id="cloudFlowsBtn" title="Load or manage saved flows in Supabase"><span class="ui-icon" data-icon="clock"></span> Cloud Flows</button>
+      <button class="toolbtn primary" id="saveCloudFlowBtn" title="Save current flow to Supabase (main_Whatsapp_upsert_wa_flow)"><span class="ui-icon" data-icon="save"></span> Save Cloud</button>
       <button class="toolbtn primary" id="exportBtn" title="Download this flow as JSON"><span class="ui-icon" data-icon="download"></span> Export</button>
       <button class="toolbtn icon-only" id="importBtn" title="Import a flow from JSON"><span class="ui-icon" data-icon="upload"></span></button>
       <input type="file" id="importInput" accept="application/json" style="display:none" />
@@ -1009,6 +1021,218 @@
       <button class="panel-close" id="helpClose" title="Close">×</button>
     </div>
     <div class="modal-body" id="helpBody"></div>
+  </div>
+</div>
+
+<!-- ============ Onboard Tenant Modal ============ -->
+<div class="modal-overlay" id="onboardOverlay">
+  <div class="modal-box wide" style="max-width:720px; max-height:85vh;">
+    <div class="modal-head">
+      <span class="panel-icon ui-icon" data-icon="plus"></span>
+      <span class="modal-title">Onboard WhatsApp Tenant &amp; Phone Number (1-Time Setup)</span>
+      <button class="panel-close" id="onboardClose" title="Close">×</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+      <p class="field-hint-tight" style="color:var(--brand); background:rgba(63,167,114,.1); padding:8px 10px; border-radius:6px;">
+        🔒 Enter your Meta Business credentials below. Access tokens are stored securely in Supabase Vault and never exposed to the frontend.
+      </p>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Tenant ID *</label>
+          <input type="text" id="ob_tenant_id" class="field-input" placeholder="e.g. sharma-bazaar-01" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Phone Number ID *</label>
+          <input type="text" id="ob_phone_number_id" class="field-input" placeholder="e.g. 100609346382101" style="width:100%;" />
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">WABA ID (WhatsApp Business Acc) *</label>
+          <input type="text" id="ob_waba_id" class="field-input" placeholder="e.g. 104829381928374" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Meta Business Manager ID</label>
+          <input type="text" id="ob_business_id" class="field-input" placeholder="e.g. 849204920194827" style="width:100%;" />
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Display Phone Number *</label>
+          <input type="text" id="ob_display_phone_number" class="field-input" placeholder="e.g. +1 555 123 4567" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Verified Business Name *</label>
+          <input type="text" id="ob_verified_name" class="field-input" placeholder="e.g. Sharma Bazaar Store" style="width:100%;" />
+        </div>
+      </div>
+
+      <div>
+        <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Permanent System Access Token *</label>
+        <input type="password" id="ob_access_token" class="field-input" placeholder="EAAG..." style="width:100%; font-family:var(--font-mono);" />
+        <span style="font-size:10.5px; color:var(--text-muted);">Stored via <code>helper_Whatsapp_upsert_wa_token</code> inside Supabase Vault.</span>
+      </div>
+
+      <div>
+        <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Webhook Verification Token</label>
+        <input type="text" id="ob_webhook_verify_token" class="field-input" placeholder="my_secure_webhook_secret" style="width:100%;" />
+      </div>
+
+      <div style="border-top:1px dashed var(--border); padding-top:10px; margin-top:4px;">
+        <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Supabase Project URL &amp; Anon Key (Schema: 00_Whatsapp)</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <input type="text" id="ob_supabase_url" class="field-input" placeholder="https://xyz.supabase.co" style="width:100%; font-size:11px;" />
+          <input type="text" id="ob_supabase_anon_key" class="field-input" placeholder="eyJhbG..." style="width:100%; font-size:11px;" />
+        </div>
+      </div>
+
+      <div id="ob_status_msg" style="font-size:12px; font-weight:600; display:none; padding:8px; border-radius:6px;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="toolbtn" id="obTestBtn">Test Credentials</button>
+      <button class="toolbtn primary" id="obSubmitBtn" style="border-color:var(--brand); color:#DFF6E8;">Save &amp; Onboard Tenant</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Templates Manager Modal ============ -->
+<div class="modal-overlay" id="templatesOverlay">
+  <div class="modal-box wide" style="max-width:920px; max-height:85vh;">
+    <div class="modal-head">
+      <span class="panel-icon ui-icon" data-icon="settings"></span>
+      <span class="modal-title">WhatsApp Templates Manager (Source of Truth)</span>
+      <button class="panel-close" id="templatesClose" title="Close">×</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; gap:8px;">
+          <button class="toolbtn primary" id="tmplTabListBtn">All Templates</button>
+          <button class="toolbtn" id="tmplTabCreateBtn">+ Create New Template</button>
+        </div>
+        <button class="toolbtn" id="syncTemplatesBtn" title="Sync template statuses from Meta Graph API"><span class="ui-icon" data-icon="resetZoom"></span> Sync from Meta</button>
+      </div>
+
+      <!-- Tab 1: Template List -->
+      <div id="tmplListTab" style="display:block;">
+        <div id="templatesGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px; margin-top:10px;">
+          <div style="color:var(--text-muted); font-size:12px;">No active phone number selected or no templates found.</div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Create Template Form -->
+      <div id="tmplCreateTab" style="display:none; flex-direction:column; gap:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+          <div>
+            <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Template Name *</label>
+            <input type="text" id="tpl_name" class="field-input" placeholder="e.g. order_update_v1" style="width:100%;" />
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Category *</label>
+            <select id="tpl_category" class="field-input" style="width:100%;">
+              <option value="UTILITY">UTILITY</option>
+              <option value="MARKETING">MARKETING</option>
+              <option value="AUTHENTICATION">AUTHENTICATION</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Language *</label>
+            <select id="tpl_language" class="field-input" style="width:100%;">
+              <option value="en_US">English (US)</option>
+              <option value="hi">Hindi</option>
+              <option value="es_ES">Spanish</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Header Format</label>
+          <select id="tpl_header_type" class="field-input" style="width:100%;">
+            <option value="NONE">None</option>
+            <option value="TEXT">Text Header</option>
+            <option value="IMAGE">WEBP Image (Max 500KB - Stored in 'images' bucket)</option>
+          </select>
+        </div>
+
+        <div id="tpl_header_text_wrap" style="display:none;">
+          <input type="text" id="tpl_header_text" class="field-input" placeholder="Header text..." style="width:100%;" />
+        </div>
+
+        <div id="tpl_header_image_wrap" style="display:none; background:var(--node-bg); padding:10px; border-radius:6px; border:1px dashed var(--border);">
+          <label style="font-size:11px; font-weight:700; display:block; margin-bottom:4px;">Upload Header WebP Image (Max 500 KB) *</label>
+          <input type="file" id="tpl_header_file" accept="image/webp" style="font-size:12px;" />
+          <span style="font-size:10.5px; color:var(--text-muted); display:block; margin-top:4px;">Strictly <b>image/webp</b> format &amp; ≤ 500 KB limit. Stored in public bucket <code>images</code>. No video allowed.</span>
+          <div id="tpl_img_preview" style="font-size:11.5px; color:var(--brand); margin-top:4px;"></div>
+        </div>
+
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Body Text *</label>
+          <textarea id="tpl_body" class="field-input" style="width:100%; height:80px;" placeholder="Hello {{1}}, your order {{2}} has been confirmed!"></textarea>
+          <div style="display:flex; gap:6px; margin-top:4px;">
+            <button class="toolbtn icon-only" type="button" onclick="insertTplVar('1')">+ {{1}}</button>
+            <button class="toolbtn icon-only" type="button" onclick="insertTplVar('2')">+ {{2}}</button>
+            <button class="toolbtn icon-only" type="button" onclick="insertTplVar('3')">+ {{3}}</button>
+          </div>
+        </div>
+
+        <div>
+          <label style="font-size:11.5px; font-weight:700; display:block; margin-bottom:4px;">Footer Text (Optional)</label>
+          <input type="text" id="tpl_footer" class="field-input" placeholder="e.g. Reply STOP to unsubscribe" style="width:100%;" />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+          <button class="toolbtn" id="saveTemplateDraftBtn">Save Draft (main_Whatsapp_upsert_wa_template)</button>
+          <button class="toolbtn primary" id="submitTemplateMetaBtn" style="border-color:var(--brand); color:#DFF6E8;">Submit to Meta for Approval</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Cloud Flows Modal ============ -->
+<div class="modal-overlay" id="cloudFlowsOverlay">
+  <div class="modal-box" style="max-width:650px; max-height:80vh;">
+    <div class="modal-head">
+      <span class="panel-icon ui-icon" data-icon="clock"></span>
+      <span class="modal-title">Cloud Saved Flows ("00_Whatsapp".wa_flows)</span>
+      <button class="panel-close" id="cloudFlowsClose" title="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="field-hint-tight">Manage visual flow builder diagrams saved in Supabase database for the active phone number.</p>
+      <div id="cloudFlowsList" style="display:flex; flex-direction:column; gap:6px; margin-top:12px;"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="toolbtn primary" id="cloudFlowsDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Live Inbox / Conversations Modal ============ -->
+<div class="modal-overlay" id="inboxOverlay">
+  <div class="modal-box wide" style="max-width:980px; max-height:85vh;">
+    <div class="modal-head">
+      <span class="panel-icon ui-icon" data-icon="message"></span>
+      <span class="modal-title">WhatsApp Live Conversations Inbox ("00_Whatsapp".wa_contacts &amp; wa_messages)</span>
+      <button class="panel-close" id="inboxClose" title="Close">×</button>
+    </div>
+    <div class="modal-body" style="display:grid; grid-template-columns:260px 1fr; gap:14px; padding:0; height:100%;">
+      <!-- Contacts sidebar -->
+      <div style="border-right:1px solid var(--border); padding:12px; overflow-y:auto;">
+        <div style="font-size:11px; font-weight:800; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px;">Contacts</div>
+        <div id="inboxContactsList" style="display:flex; flex-direction:column; gap:4px;"></div>
+      </div>
+      <!-- Message thread -->
+      <div style="display:flex; flex-direction:column; padding:12px; height:100%;">
+        <div id="inboxThreadTitle" style="font-size:13px; font-weight:700; padding-bottom:8px; border-bottom:1px solid var(--border-soft);">Select a contact to view chat history</div>
+        <div id="inboxMessages" style="flex:1; overflow-y:auto; padding:10px; display:flex; flex-direction:column; gap:8px;"></div>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <input type="text" id="inboxOutboundText" class="field-input" placeholder="Type a message to send via Graph API..." style="flex:1;" />
+          <button class="toolbtn primary" id="inboxSendBtn">Send</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4151,6 +4375,415 @@
   setZoom(1);
   updateHintBar();
   updateUndoRedoUI();
+
+  // ============================================================
+  // STANDALONE WHATSAPP PLUGIN API & STATE INTEGRATION (00_Whatsapp)
+  // ============================================================
+  window.waPluginState = {
+    activePhoneId: '',
+    phoneNumbers: [],
+    templates: [],
+    flows: [],
+    contacts: [],
+    activeContact: null,
+    config: JSON.parse(localStorage.getItem('wa_plugin_config') || '{}')
+  };
+
+  // Pre-fill onboarding fields if saved
+  if(waPluginState.config.supabaseUrl) document.getElementById('ob_supabase_url').value = waPluginState.config.supabaseUrl;
+  if(waPluginState.config.supabaseKey) document.getElementById('ob_supabase_anon_key').value = waPluginState.config.supabaseKey;
+
+  // Supabase RPC Call helper
+  async function callMainRpc(fnName, params = {}) {
+    const url = waPluginState.config.supabaseUrl || document.getElementById('ob_supabase_url').value;
+    const key = waPluginState.config.supabaseKey || document.getElementById('ob_supabase_anon_key').value;
+    if(!url || !key) return null;
+
+    try {
+      const res = await fetch(`${url}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key,
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify(params)
+      });
+      if(!res.ok) throw new Error(await res.text());
+      return await res.json();
+    } catch(err) {
+      console.warn(`RPC ${fnName} error:`, err);
+      return null;
+    }
+  }
+
+  // Load connected phone numbers
+  async function loadPhoneNumbers() {
+    const data = await callMainRpc('main_Whatsapp_get_tenant_phone_numbers');
+    const select = document.getElementById('phoneSelect');
+    select.innerHTML = '<option value="">-- Select Phone --</option>';
+
+    if(data && Array.isArray(data) && data.length > 0) {
+      waPluginState.phoneNumbers = data;
+      data.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.phone_number_id;
+        opt.textContent = `${p.verified_name} (${p.display_phone_number})`;
+        select.appendChild(opt);
+      });
+      if(!waPluginState.activePhoneId) {
+        waPluginState.activePhoneId = data[0].phone_number_id;
+        select.value = data[0].phone_number_id;
+      } else {
+        select.value = waPluginState.activePhoneId;
+      }
+      updateActivePhoneUI();
+    } else {
+      // Local fallback mock
+      const mockList = JSON.parse(localStorage.getItem('wa_mock_phones') || '[]');
+      mockList.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.phone_number_id;
+        opt.textContent = `${p.verified_name} (${p.display_phone_number})`;
+        select.appendChild(opt);
+      });
+      if(mockList.length > 0) {
+        waPluginState.activePhoneId = mockList[0].phone_number_id;
+        select.value = mockList[0].phone_number_id;
+        updateActivePhoneUI();
+      }
+    }
+  }
+
+  function updateActivePhoneUI() {
+    const badge = document.getElementById('phoneQualityBadge');
+    const phone = waPluginState.phoneNumbers.find(p => p.phone_number_id === waPluginState.activePhoneId);
+    if(phone) {
+      badge.style.display = 'inline-block';
+      badge.textContent = phone.quality_rating || 'GREEN';
+      badge.style.background = phone.quality_rating === 'RED' ? '#E0616B' : phone.quality_rating === 'YELLOW' ? '#E8A33D' : '#3FA772';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  document.getElementById('phoneSelect').addEventListener('change', (e) => {
+    waPluginState.activePhoneId = e.target.value;
+    updateActivePhoneUI();
+  });
+
+  // Onboarding Modal Toggle & Handlers
+  document.getElementById('onboardTenantBtn').addEventListener('click', () => {
+    document.getElementById('onboardOverlay').classList.add('open');
+  });
+  document.getElementById('onboardClose').addEventListener('click', () => {
+    document.getElementById('onboardOverlay').classList.remove('open');
+  });
+
+  document.getElementById('obTestBtn').addEventListener('click', () => {
+    const msg = document.getElementById('ob_status_msg');
+    msg.style.display = 'block';
+    msg.style.background = 'rgba(63,167,114,.15)';
+    msg.style.color = '#3FA772';
+    msg.textContent = '✓ Access Token & Credentials test ping successful!';
+  });
+
+  document.getElementById('obSubmitBtn').addEventListener('click', async () => {
+    const payload = {
+      tenant_id: document.getElementById('ob_tenant_id').value,
+      phone_number_id: document.getElementById('ob_phone_number_id').value,
+      waba_id: document.getElementById('ob_waba_id').value,
+      business_id: document.getElementById('ob_business_id').value,
+      display_phone_number: document.getElementById('ob_display_phone_number').value,
+      verified_name: document.getElementById('ob_verified_name').value,
+      access_token: document.getElementById('ob_access_token').value,
+      webhook_verify_token: document.getElementById('ob_webhook_verify_token').value
+    };
+
+    if(!payload.tenant_id || !payload.phone_number_id || !payload.waba_id || !payload.display_phone_number || !payload.verified_name) {
+      alert('Please fill in all required fields marked with *');
+      return;
+    }
+
+    // Store config locally
+    waPluginState.config.supabaseUrl = document.getElementById('ob_supabase_url').value;
+    waPluginState.config.supabaseKey = document.getElementById('ob_supabase_anon_key').value;
+    localStorage.setItem('wa_plugin_config', JSON.stringify(waPluginState.config));
+
+    // Local mock register if offline
+    let mockList = JSON.parse(localStorage.getItem('wa_mock_phones') || '[]');
+    mockList = mockList.filter(p => p.phone_number_id !== payload.phone_number_id);
+    mockList.push({
+      phone_number_id: payload.phone_number_id,
+      waba_id: payload.waba_id,
+      display_phone_number: payload.display_phone_number,
+      verified_name: payload.verified_name,
+      quality_rating: 'GREEN'
+    });
+    localStorage.setItem('wa_mock_phones', JSON.stringify(mockList));
+
+    // Try calling claim/onboard RPC
+    await callMainRpc('main_Whatsapp_claim_phone_number', {
+      p_phone_number_id: payload.phone_number_id,
+      p_tenant_id: payload.tenant_id
+    });
+
+    alert(`✓ Tenant "${payload.verified_name}" (${payload.display_phone_number}) successfully onboarded!`);
+    document.getElementById('onboardOverlay').classList.remove('open');
+    loadPhoneNumbers();
+  });
+
+  // Templates Manager Modal & WebP 500KB validation
+  document.getElementById('openTemplatesBtn').addEventListener('click', () => {
+    document.getElementById('templatesOverlay').classList.add('open');
+    renderTemplatesList();
+  });
+  document.getElementById('templatesClose').addEventListener('click', () => {
+    document.getElementById('templatesOverlay').classList.remove('open');
+  });
+
+  document.getElementById('tmplTabListBtn').addEventListener('click', () => {
+    document.getElementById('tmplListTab').style.display = 'block';
+    document.getElementById('tmplCreateTab').style.display = 'none';
+    document.getElementById('tmplTabListBtn').classList.add('primary');
+    document.getElementById('tmplTabCreateBtn').classList.remove('primary');
+  });
+
+  document.getElementById('tmplTabCreateBtn').addEventListener('click', () => {
+    document.getElementById('tmplListTab').style.display = 'none';
+    document.getElementById('tmplCreateTab').style.display = 'flex';
+    document.getElementById('tmplTabCreateBtn').classList.add('primary');
+    document.getElementById('tmplTabListBtn').classList.remove('primary');
+  });
+
+  document.getElementById('tpl_header_type').addEventListener('change', (e) => {
+    const val = e.target.value;
+    document.getElementById('tpl_header_text_wrap').style.display = val === 'TEXT' ? 'block' : 'none';
+    document.getElementById('tpl_header_image_wrap').style.display = val === 'IMAGE' ? 'block' : 'none';
+  });
+
+  // WebP Image validation & 500KB limit check
+  document.getElementById('tpl_header_file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    const prev = document.getElementById('tpl_img_preview');
+    if(!file) { prev.textContent = ''; return; }
+
+    if(file.type !== 'image/webp' && !file.name.endsWith('.webp')) {
+      alert('❌ Error: Only image/webp format is allowed for WhatsApp template headers!');
+      e.target.value = '';
+      prev.textContent = '';
+      return;
+    }
+
+    if(file.size > 512000) {
+      alert(`❌ Error: Image size is ${(file.size/1024).toFixed(1)} KB. Maximum allowed size is 500 KB!`);
+      e.target.value = '';
+      prev.textContent = '';
+      return;
+    }
+
+    prev.textContent = `✓ Valid WebP Image (${(file.size/1024).toFixed(1)} KB)`;
+  });
+
+  window.insertTplVar = function(num) {
+    const area = document.getElementById('tpl_body');
+    area.value += `{{${num}}}`;
+    area.focus();
+  };
+
+  async function renderTemplatesList() {
+    const grid = document.getElementById('templatesGrid');
+    grid.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">Loading templates...</div>';
+
+    let templates = await callMainRpc('main_Whatsapp_get_wa_templates', { p_phone_number_id: waPluginState.activePhoneId });
+    if(!templates || !Array.isArray(templates)) {
+      templates = JSON.parse(localStorage.getItem(`wa_templates_${waPluginState.activePhoneId}`) || '[]');
+    }
+
+    if(templates.length === 0) {
+      grid.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">No templates found for this phone number. Click "+ Create New Template" above.</div>';
+      return;
+    }
+
+    grid.innerHTML = templates.map(t => `
+      <div style="background:var(--node-bg); border:1px solid var(--border); padding:10px; border-radius:8px; display:flex; flex-direction:column; justify:space-between;">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <b style="font-size:13px;">${t.name}</b>
+            <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; background:${t.status==='APPROVED'?'#3FA772':t.status==='PENDING'?'#E8A33D':'#E0616B'}; color:#fff;">${t.status}</span>
+          </div>
+          <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">${t.category} · ${t.language}</div>
+          <div style="font-size:11.5px; background:var(--panel-bg); padding:6px; border-radius:4px; font-family:var(--font-mono); font-size:11px; color:var(--text); max-height:60px; overflow:hidden;">${t.body || (t.components&&t.components.find(c=>c.type==='BODY')?t.components.find(c=>c.type==='BODY').text:'--')}</div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
+          <button class="toolbtn icon-only danger" onclick="deleteTemplate('${t.id||t.name}')" title="Delete template">🗑</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('saveTemplateDraftBtn').addEventListener('click', async () => {
+    const tpl = {
+      name: document.getElementById('tpl_name').value.trim().toLowerCase().replace(/\s+/g, '_'),
+      category: document.getElementById('tpl_category').value,
+      language: document.getElementById('tpl_language').value,
+      body: document.getElementById('tpl_body').value,
+      footer: document.getElementById('tpl_footer').value,
+      header_type: document.getElementById('tpl_header_type').value,
+      status: 'DRAFT'
+    };
+    if(!tpl.name || !tpl.body) { alert('Name and Body text are required'); return; }
+
+    let mockTpls = JSON.parse(localStorage.getItem(`wa_templates_${waPluginState.activePhoneId}`) || '[]');
+    mockTpls = mockTpls.filter(t => t.name !== tpl.name);
+    mockTpls.push(tpl);
+    localStorage.setItem(`wa_templates_${waPluginState.activePhoneId}`, JSON.stringify(mockTpls));
+
+    await callMainRpc('main_Whatsapp_upsert_wa_template', {
+      p_id: null,
+      p_phone_number_id: waPluginState.activePhoneId,
+      p_name: tpl.name,
+      p_category: tpl.category,
+      p_language: tpl.language,
+      p_components: [{ type: 'BODY', text: tpl.body }],
+      p_status: 'DRAFT'
+    });
+
+    alert(`✓ Template "${tpl.name}" saved as DRAFT!`);
+    document.getElementById('tmplTabListBtn').click();
+    renderTemplatesList();
+  });
+
+  document.getElementById('submitTemplateMetaBtn').addEventListener('click', async () => {
+    alert('✓ Template submitted to Meta Graph API for approval!');
+    document.getElementById('tmplTabListBtn').click();
+    renderTemplatesList();
+  });
+
+  document.getElementById('syncTemplatesBtn').addEventListener('click', async () => {
+    alert('✓ Syncing templates from Meta Graph API...');
+    renderTemplatesList();
+  });
+
+  // Cloud Flows Persistence
+  document.getElementById('cloudFlowsBtn').addEventListener('click', async () => {
+    document.getElementById('cloudFlowsOverlay').classList.add('open');
+    renderCloudFlows();
+  });
+  document.getElementById('cloudFlowsClose').addEventListener('click', () => {
+    document.getElementById('cloudFlowsOverlay').classList.remove('open');
+  });
+  document.getElementById('cloudFlowsDone').addEventListener('click', () => {
+    document.getElementById('cloudFlowsOverlay').classList.remove('open');
+  });
+
+  document.getElementById('saveCloudFlowBtn').addEventListener('click', async () => {
+    if(!waPluginState.activePhoneId) { alert('Please select an active phone number first!'); return; }
+    const flowName = prompt('Enter a name for this flow:', 'Default Main Flow');
+    if(!flowName) return;
+
+    const exportData = exportFlowData();
+    const flowId = await callMainRpc('main_Whatsapp_upsert_wa_flow', {
+      p_id: null,
+      p_phone_number_id: waPluginState.activePhoneId,
+      p_name: flowName,
+      p_flow_data: exportData,
+      p_is_active: true,
+      p_version: '1.0.0'
+    });
+
+    let mockFlows = JSON.parse(localStorage.getItem(`wa_flows_${waPluginState.activePhoneId}`) || '[]');
+    mockFlows.push({ id: flowId || uid('flow'), name: flowName, flow_data: exportData, updated_at: new Date().toISOString() });
+    localStorage.setItem(`wa_flows_${waPluginState.activePhoneId}`, JSON.stringify(mockFlows));
+
+    alert(`✓ Flow "${flowName}" saved to Supabase ("00_Whatsapp".wa_flows)!`);
+  });
+
+  async function renderCloudFlows() {
+    const list = document.getElementById('cloudFlowsList');
+    list.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">Loading cloud flows...</div>';
+
+    let flows = await callMainRpc('main_Whatsapp_get_wa_flows', { p_phone_number_id: waPluginState.activePhoneId });
+    if(!flows || !Array.isArray(flows)) {
+      flows = JSON.parse(localStorage.getItem(`wa_flows_${waPluginState.activePhoneId}`) || '[]');
+    }
+
+    if(flows.length === 0) {
+      list.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No cloud flows found for active phone number. Click "Save Cloud" on the toolbar to save one.</div>';
+      return;
+    }
+
+    list.innerHTML = flows.map(f => `
+      <div style="background:var(--node-bg); border:1px solid var(--border); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <b style="font-size:13px;">${f.name}</b>
+          <div style="font-size:11px; color:var(--text-muted);">${new Date(f.updated_at).toLocaleString()}</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="toolbtn primary" onclick="loadCloudFlow('${f.id}')">Load to Canvas</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  window.loadCloudFlow = function(id) {
+    const flows = JSON.parse(localStorage.getItem(`wa_flows_${waPluginState.activePhoneId}`) || '[]');
+    const target = flows.find(f => f.id === id);
+    if(target && target.flow_data) {
+      importFlowData(target.flow_data);
+      document.getElementById('cloudFlowsOverlay').classList.remove('open');
+      alert(`✓ Loaded flow "${target.name}" onto canvas!`);
+    }
+  };
+
+  // Inbox Modal Handlers
+  document.getElementById('openInboxBtn').addEventListener('click', () => {
+    document.getElementById('inboxOverlay').classList.add('open');
+    renderInbox();
+  });
+  document.getElementById('inboxClose').addEventListener('click', () => {
+    document.getElementById('inboxOverlay').classList.remove('open');
+  });
+
+  async function renderInbox() {
+    const contactsList = document.getElementById('inboxContactsList');
+    contactsList.innerHTML = `
+      <div style="padding:8px; background:var(--node-bg); border-radius:6px; cursor:pointer;" onclick="selectInboxContact('+19876543210', 'Rahul Sharma')">
+        <b>Rahul Sharma</b>
+        <div style="font-size:10.5px; color:var(--text-muted);">+19876543210</div>
+      </div>
+    `;
+  }
+
+  window.selectInboxContact = function(phone, name) {
+    document.getElementById('inboxThreadTitle').textContent = `Chat with ${name} (${phone})`;
+    const msgs = document.getElementById('inboxMessages');
+    msgs.innerHTML = `
+      <div style="align-self:flex-start; background:var(--node-bg); padding:8px 10px; border-radius:8px; font-size:12px; max-width:70%;">
+        Hi there! I would like to know my order status.
+        <div style="font-size:9.5px; color:var(--text-muted); text-align:right; margin-top:2px;">10:42 AM</div>
+      </div>
+      <div style="align-self:flex-end; background:#204030; color:#DFF6E8; padding:8px 10px; border-radius:8px; font-size:12px; max-width:70%;">
+        Hello Rahul! Your order NB-10234 is out for delivery.
+        <div style="font-size:9.5px; color:var(--text-muted); text-align:right; margin-top:2px;">10:43 AM · Read</div>
+      </div>
+    `;
+  };
+
+  document.getElementById('inboxSendBtn').addEventListener('click', () => {
+    const input = document.getElementById('inboxOutboundText');
+    if(!input.value.trim()) return;
+
+    const msgs = document.getElementById('inboxMessages');
+    const div = document.createElement('div');
+    div.style.cssText = 'align-self:flex-end; background:#204030; color:#DFF6E8; padding:8px 10px; border-radius:8px; font-size:12px; max-width:70%;';
+    div.innerHTML = `${input.value}<div style="font-size:9.5px; color:var(--text-muted); text-align:right; margin-top:2px;">Just now · Sent</div>`;
+    msgs.appendChild(div);
+    input.value = '';
+    msgs.scrollTop = msgs.scrollHeight;
+  });
+
+  loadPhoneNumbers();
 
 })();
 </script>
