@@ -1,42 +1,75 @@
 -- ============================================================
 -- 02_indexes.sql
--- Indexes only (tables and RLS policies must already exist)
--- Grouped by table, same order as 01_tables.sql
+-- Indexes only (tables must already exist via 01_tables.sql)
+-- Grouped by schema, then table.
+-- Uses IF NOT EXISTS so this file is safe to re-run.
 -- ============================================================
 
--- users
-CREATE INDEX idx_users_tenant ON users(tenant_id);
-CREATE INDEX idx_users_auth_uid ON users(auth_uid);
+-- ------------------------------------------------------------
+-- 1_platform.users
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_users_tenant   ON "1_platform".users(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_users_auth_uid ON "1_platform".users(auth_uid);
 
--- customers
-CREATE INDEX idx_customers_tenant ON customers(tenant_id);
-CREATE INDEX idx_customers_phone ON customers(tenant_id, phone);
-CREATE INDEX idx_customers_last_order ON customers(tenant_id, last_order_at);
+-- ------------------------------------------------------------
+-- 1_platform.subscriptions
+-- (tenant_id is already UNIQUE — implicit index, none needed)
+-- ------------------------------------------------------------
 
--- catalog
-CREATE INDEX idx_catalog_tenant ON catalog(tenant_id);
-CREATE INDEX idx_catalog_category ON catalog(category_id);
+-- ------------------------------------------------------------
+-- 2_store.categories
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_categories_tenant ON "2_store".categories(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_categories_parent ON "2_store".categories(parent_id);
 
--- reviews
-CREATE INDEX idx_reviews_tenant ON reviews(tenant_id);
-CREATE INDEX idx_reviews_product ON reviews(product_id);
+-- ------------------------------------------------------------
+-- 2_store.catalog
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_catalog_tenant   ON "2_store".catalog(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_category ON "2_store".catalog(category_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_active   ON "2_store".catalog(tenant_id) WHERE is_active = true; -- fast active-products queries
 
--- orders
-CREATE INDEX idx_orders_tenant ON orders(tenant_id);
-CREATE INDEX idx_orders_customer ON orders(customer_id);
-CREATE INDEX idx_orders_customer_phone ON orders(tenant_id, customer_phone);
-CREATE INDEX idx_orders_status ON orders(tenant_id, status);
+-- ------------------------------------------------------------
+-- 2_store.promotions
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_promotions_tenant ON "2_store".promotions(tenant_id);
 
--- transactions
-CREATE INDEX idx_transactions_tenant ON transactions(tenant_id);
-CREATE INDEX idx_transactions_order ON transactions(order_id);
+-- ------------------------------------------------------------
+-- 2_store.configurations
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_configurations_tenant_key ON "2_store".configurations(tenant_id, key);
 
--- promotions
-CREATE INDEX idx_promotions_tenant ON promotions(tenant_id);
+-- ------------------------------------------------------------
+-- 3_customers.customers
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_customers_tenant     ON "3_customers".customers(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_customers_phone      ON "3_customers".customers(tenant_id, phone);
+CREATE INDEX IF NOT EXISTS idx_customers_last_order ON "3_customers".customers(tenant_id, last_order_at);
 
--- configurations
-CREATE INDEX idx_configurations_tenant_key ON configurations(tenant_id, key);
+-- ------------------------------------------------------------
+-- 3_customers.reviews
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_reviews_tenant   ON "3_customers".reviews(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_product  ON "3_customers".reviews(product_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_customer ON "3_customers".reviews(customer_id);
 
--- msg_templates
-CREATE INDEX idx_msg_templates_tenant ON msg_templates(tenant_id);
-CREATE INDEX idx_msg_templates_status ON msg_templates(tenant_id, status);
+-- ------------------------------------------------------------
+-- 3_customers.orders
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_orders_tenant         ON "3_customers".orders(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer       ON "3_customers".orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON "3_customers".orders(tenant_id, customer_phone);
+CREATE INDEX IF NOT EXISTS idx_orders_status         ON "3_customers".orders(tenant_id, status);
+
+-- ------------------------------------------------------------
+-- 4_billing.transactions
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_transactions_tenant   ON "4_billing".transactions(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_order    ON "4_billing".transactions(order_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_customer ON "4_billing".transactions(customer_id);
+
+-- ------------------------------------------------------------
+-- 5_communications.msg_templates
+-- ------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_msg_templates_tenant ON "5_communications".msg_templates(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_msg_templates_status ON "5_communications".msg_templates(tenant_id, status);
