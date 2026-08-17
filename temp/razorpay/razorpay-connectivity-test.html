@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Razorpay Plugin — Connectivity Test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; min-height: 100vh;
+    background: #0b0d12; color: #e6e8ec;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: #8a8f98; font-size: 13px; margin: 0 0 24px; }
+  .card {
+    background: #14161c; border: 1px solid #22252e; border-radius: 12px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: #8a8f98; margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: #a3a8b3; margin: 10px 0 4px; }
+  input, select {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #2a2e38;
+    background: #0f1116; color: #e6e8ec; font-size: 13px; outline: none;
+  }
+  input:focus, select:focus { border-color: #ff8c28; }
+  button {
+    width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 8px;
+    background: #ff8c28; color: #111; font-weight: 600; font-size: 14px; cursor: pointer;
+  }
+  button:hover { background: #ff9a42; }
+  button.secondary { background: #1d2029; color: #e6e8ec; border: 1px solid #2a2e38; }
+  button.secondary:hover { background: #23262f; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .log {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+    white-space: pre-wrap; word-break: break-all; color: #9fd3a3;
+    background: #0f1116; border-radius: 8px; padding: 10px; max-height: 160px; overflow-y: auto;
+  }
+  .log.error { color: #ff8080; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #22252e; }
+  th { color: #8a8f98; font-weight: 500; }
+  .badge { padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
+  .badge.captured, .badge.paid, .badge.processed { background: #1e3a2a; color: #6fd88a; }
+  .badge.failed { background: #3a1e1e; color: #ff8080; }
+  .badge.created, .badge.pending, .badge.authorized { background: #33301e; color: #e0c060; }
+  .empty { color: #6a6f7a; font-size: 12px; padding: 10px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Razorpay Plugin — Connectivity Test</h1>
+  <p class="sub">Temporary harness. Test order → Checkout → verify, and view past transactions.</p>
+
+  <div class="card">
+    <h2>Config</h2>
+    <label>Edge Function Base URL</label>
+    <input id="baseUrl" placeholder="https://YOUR-PROJECT.supabase.co/functions/v1" />
+    <label>Tenant ID (UUID)</label>
+    <input id="tenantId" placeholder="00000000-0000-0000-0000-000000000001" />
+  </div>
+
+  <div class="card">
+    <h2>Test Payment</h2>
+    <label>Amount (₹)</label>
+    <input id="amount" type="number" min="1" value="1" />
+    <button id="payBtn">Pay (Test Mode)</button>
+    <div id="payLog" class="log" style="display:none; margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Past Transactions</h2>
+    <button class="secondary" id="refreshBtn">Refresh</button>
+    <div style="margin-top:12px; overflow-x:auto;">
+      <table id="txTable">
+        <thead>
+          <tr><th>Payment</th><th>Amount</th><th>Status</th><th>Method</th><th>When</th></tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+      <div id="txEmpty" class="empty">No transactions loaded yet.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const payBtn = $("payBtn");
+  const payLog = $("payLog");
+  const refreshBtn = $("refreshBtn");
+
+  function log(el, msg, isError) {
+    el.style.display = "block";
+    el.className = "log" + (isError ? " error" : "");
+    el.textContent = typeof msg === "string" ? msg : JSON.stringify(msg, null, 2);
+  }
+
+  function getConfig() {
+    const baseUrl = $("baseUrl").value.trim().replace(/\/$/, "");
+    const tenantId = $("tenantId").value.trim();
+    if (!baseUrl || !tenantId) throw new Error("Fill in Edge Function Base URL and Tenant ID first");
+    return { baseUrl, tenantId };
+  }
+
+  async function callApi(baseUrl, action, payload) {
+    const res = await fetch(`${baseUrl}/razorpay-api`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...payload })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  }
+
+  function loadCheckoutScript() {
+    return new Promise((resolve, reject) => {
+      if (window.Razorpay) return resolve();
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Failed to load Razorpay Checkout script"));
+      document.body.appendChild(script);
+    });
+  }
+
+  payBtn.addEventListener("click", async () => {
+    payBtn.disabled = true;
+    try {
+      const { baseUrl, tenantId } = getConfig();
+      const amountInPaise = Math.round(parseFloat($("amount").value || "0") * 100);
+      if (!amountInPaise || amountInPaise <= 0) throw new Error("Enter a valid amount");
+
+      log(payLog, "Creating order...");
+      const orderRes = await callApi(baseUrl, "create-order", {
+        tenant_id: tenantId,
+        amount: amountInPaise,
+        currency: "INR"
+      });
+
+      log(payLog, "Order created, loading Checkout...\n" + JSON.stringify(orderRes.order, null, 2));
+      await loadCheckoutScript();
+
+      const rzp = new Razorpay({
+        key: orderRes.order.key_id,
+        amount: orderRes.order.amount,
+        currency: orderRes.order.currency,
+        order_id: orderRes.order.id,
+        name: "Connectivity Test",
+        description: "Test payment",
+        handler: async function (response) {
+          try {
+            log(payLog, "Payment done, verifying signature...");
+            const verifyRes = await callApi(baseUrl, "verify-payment", {
+              tenant_id: tenantId,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+            log(payLog, verifyRes);
+            loadTransactions();
+          } catch (err) {
+            log(payLog, err.message, true);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            log(payLog, "Checkout closed without completing payment.", true);
+          }
+        },
+        theme: { color: "#ff8c28" }
+      });
+
+      rzp.on("payment.failed", function (resp) {
+        log(payLog, resp.error, true);
+      });
+
+      rzp.open();
+    } catch (err) {
+      log(payLog, err.message, true);
+    } finally {
+      payBtn.disabled = false;
+    }
+  });
+
+  async function loadTransactions() {
+    const txBody = $("txBody");
+    const txEmpty = $("txEmpty");
+    try {
+      const { baseUrl, tenantId } = getConfig();
+      const res = await callApi(baseUrl, "list-transactions", { tenant_id: tenantId, limit: 25 });
+      const rows = res.transactions || [];
+      txBody.innerHTML = "";
+      txEmpty.style.display = rows.length ? "none" : "block";
+      for (const t of rows) {
+        const tr = document.createElement("tr");
+        const amt = (t.amount / 100).toLocaleString("en-IN", { style: "currency", currency: t.currency || "INR" });
+        tr.innerHTML = `
+          <td>${t.razorpay_payment_id || "-"}</td>
+          <td>${amt}</td>
+          <td><span class="badge ${t.status}">${t.status}</span></td>
+          <td>${t.method || "-"}</td>
+          <td>${new Date(t.created_at).toLocaleString()}</td>
+        `;
+        txBody.appendChild(tr);
+      }
+    } catch (err) {
+      txEmpty.style.display = "block";
+      txEmpty.textContent = err.message;
+    }
+  }
+
+  refreshBtn.addEventListener("click", loadTransactions);
+</script>
+</body>
+</html>
