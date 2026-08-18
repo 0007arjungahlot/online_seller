@@ -2,15 +2,43 @@
 -- 01_tables_and_indexes.sql
 -- Subsystem: Standalone Multi-Tenant WhatsApp Plugin
 -- Target Schema: "00_Whatsapp"
+-- Includes: All 10 Tables, Indexes, RLS Policies, Storage, Schema Grants & Permissions
 -- ============================================================
 
 -- ------------------------------------------------------------
--- 1. Create Schema
+-- 1. Create Extensions & Schema
+-- Supabase Vault is pre-enabled natively on Supabase Cloud.
 -- ------------------------------------------------------------
+DO $$ 
+BEGIN 
+  CREATE EXTENSION IF NOT EXISTS vault WITH SCHEMA vault;
+EXCEPTION WHEN OTHERS THEN 
+  RAISE NOTICE 'Vault is pre-installed natively by Supabase: %', SQLERRM;
+END $$;
+
 CREATE SCHEMA IF NOT EXISTS "00_Whatsapp";
 
 -- ------------------------------------------------------------
--- 2. Create Tables in "00_Whatsapp" Schema
+-- 2. Schema Grants & Role Access Permissions
+-- Custom (non-public) schemas require explicit grants for service_role,
+-- authenticated, and anon roles to access tables and PostgREST.
+-- ------------------------------------------------------------
+GRANT USAGE ON SCHEMA "00_Whatsapp" TO service_role, authenticated, anon;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA "00_Whatsapp"
+  GRANT ALL ON TABLES TO service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA "00_Whatsapp"
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated, anon;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA "00_Whatsapp"
+  GRANT ALL ON SEQUENCES TO service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA "00_Whatsapp"
+  GRANT EXECUTE ON FUNCTIONS TO service_role, postgres, authenticated, anon;
+
+-- ------------------------------------------------------------
+-- 3. Create All 10 Tables in "00_Whatsapp" Schema
 -- ------------------------------------------------------------
 
 -- Table 1: whatsapp_phone_numbers
@@ -70,18 +98,23 @@ CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_templates (
   UNIQUE (phone_number_id, name, language)
 );
 
--- Table 5: wa_contacts (End-user phone contacts)
+-- Table 5: wa_contacts (End-user phone contacts & language preferences)
 CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_contacts (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   phone_number_id TEXT NOT NULL REFERENCES "00_Whatsapp".whatsapp_phone_numbers(phone_number_id) ON DELETE CASCADE,
   wa_id           TEXT NOT NULL,                              -- Phone number / WhatsApp ID (E.164 without '+')
   name            TEXT,
+  language        TEXT DEFAULT 'english',                     -- Customer preferred language in lowercase (e.g. 'english', 'hindi')
   variables       JSONB DEFAULT '{}'::jsonb,                 -- Custom variables collected during flow executions
   last_inbound_at TIMESTAMPTZ DEFAULT now(),
   created_at      TIMESTAMPTZ DEFAULT now(),
   updated_at      TIMESTAMPTZ DEFAULT now(),
   UNIQUE (phone_number_id, wa_id)
 );
+
+-- Ensure column exists if table was created previously
+ALTER TABLE IF EXISTS "00_Whatsapp".wa_contacts
+  ADD COLUMN IF NOT EXISTS language TEXT DEFAULT 'english';
 
 -- Table 6: wa_messages (Inbound & Outbound message logs - NO video type)
 CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_messages (
@@ -95,8 +128,15 @@ CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_messages (
   content         JSONB NOT NULL DEFAULT '{}'::jsonb,
   status          TEXT NOT NULL DEFAULT 'sent'
                     CHECK (status IN ('sent', 'delivered', 'read', 'failed', 'received')),
+  failure_reason  TEXT DEFAULT NULL,                          -- Plain-English diagnostic reason if message or auto-reply failed
+  error_details   JSONB DEFAULT NULL,                         -- Raw Meta API error details / payload for debugging
   created_at      TIMESTAMPTZ DEFAULT now()
 );
+
+-- Ensure failure_reason and error_details exist if table was created previously
+ALTER TABLE IF EXISTS "00_Whatsapp".wa_messages
+  ADD COLUMN IF NOT EXISTS failure_reason TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS error_details JSONB DEFAULT NULL;
 
 -- Table 7: wa_flow_runs (Per-contact position inside flow)
 CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_flow_runs (
@@ -134,8 +174,26 @@ CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_webhook_events (
   created_at      TIMESTAMPTZ DEFAULT now()
 );
 
+-- Table 10: wa_translations (Multi-language matrix per flow node)
+CREATE TABLE IF NOT EXISTS "00_Whatsapp".wa_translations (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone_number_id TEXT NOT NULL REFERENCES "00_Whatsapp".whatsapp_phone_numbers(phone_number_id) ON DELETE CASCADE,
+  flow_id         UUID NOT NULL REFERENCES "00_Whatsapp".wa_flows(id) ON DELETE CASCADE,
+  node_id         TEXT NOT NULL,
+  message_title   TEXT,
+  english         TEXT NOT NULL,
+  hindi           TEXT,
+  created_at      TIMESTAMPTZ DEFAULT now(),
+  updated_at      TIMESTAMPTZ DEFAULT now(),
+  UNIQUE (phone_number_id, flow_id, node_id)
+);
+
+-- Ensure column exists if table was created previously
+ALTER TABLE IF EXISTS "00_Whatsapp".wa_translations
+  ADD COLUMN IF NOT EXISTS hindi TEXT;
+
 -- ------------------------------------------------------------
--- 3. Indexes
+-- 4. Indexes
 -- ------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_tp_tenant ON "00_Whatsapp".tenant_phone_numbers(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tp_phone ON "00_Whatsapp".tenant_phone_numbers(phone_number_id);
@@ -145,6 +203,7 @@ CREATE INDEX IF NOT EXISTS idx_wt_phone ON "00_Whatsapp".wa_templates(phone_numb
 CREATE INDEX IF NOT EXISTS idx_wt_status ON "00_Whatsapp".wa_templates(phone_number_id, status);
 
 CREATE INDEX IF NOT EXISTS idx_wc_phone_waid ON "00_Whatsapp".wa_contacts(phone_number_id, wa_id);
+CREATE INDEX IF NOT EXISTS idx_contacts_lang ON "00_Whatsapp".wa_contacts(language);
 
 CREATE INDEX IF NOT EXISTS idx_wm_contact ON "00_Whatsapp".wa_messages(contact_id);
 CREATE INDEX IF NOT EXISTS idx_wm_phone ON "00_Whatsapp".wa_messages(phone_number_id);
@@ -156,8 +215,11 @@ CREATE INDEX IF NOT EXISTS idx_wfr_status ON "00_Whatsapp".wa_flow_runs(phone_nu
 CREATE INDEX IF NOT EXISTS idx_wmedia_phone ON "00_Whatsapp".wa_media(phone_number_id);
 CREATE INDEX IF NOT EXISTS idx_wwe_phone ON "00_Whatsapp".wa_webhook_events(phone_number_id);
 
+CREATE INDEX IF NOT EXISTS idx_trans_phone_flow ON "00_Whatsapp".wa_translations(phone_number_id, flow_id);
+CREATE INDEX IF NOT EXISTS idx_trans_node ON "00_Whatsapp".wa_translations(node_id);
+
 -- ------------------------------------------------------------
--- 4. RLS Helper Functions & Policies in "00_Whatsapp"
+-- 5. RLS Helper Functions & Policies in "00_Whatsapp"
 -- ------------------------------------------------------------
 
 -- Helper 1: jwt_tenant_ids()
@@ -191,7 +253,7 @@ AS $$
   );
 $$;
 
--- Enable RLS on all 9 tables
+-- Enable RLS on all 10 tables
 ALTER TABLE "00_Whatsapp".whatsapp_phone_numbers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "00_Whatsapp".tenant_phone_numbers   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "00_Whatsapp".wa_flows               ENABLE ROW LEVEL SECURITY;
@@ -201,29 +263,137 @@ ALTER TABLE "00_Whatsapp".wa_messages            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "00_Whatsapp".wa_flow_runs           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "00_Whatsapp".wa_media               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "00_Whatsapp".wa_webhook_events      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "00_Whatsapp".wa_translations        ENABLE ROW LEVEL SECURITY;
 
 -- Policies
-CREATE POLICY select_whatsapp_phone_numbers ON "00_Whatsapp".whatsapp_phone_numbers
-  FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'whatsapp_phone_numbers' AND policyname = 'select_whatsapp_phone_numbers') THEN
+    CREATE POLICY select_whatsapp_phone_numbers ON "00_Whatsapp".whatsapp_phone_numbers FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'tenant_phone_numbers' AND policyname = 'select_tenant_phone_numbers') THEN
+    CREATE POLICY select_tenant_phone_numbers ON "00_Whatsapp".tenant_phone_numbers FOR SELECT USING (tenant_id = ANY("00_Whatsapp".jwt_tenant_ids()));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'wa_flows' AND policyname = 'select_wa_flows') THEN
+    CREATE POLICY select_wa_flows ON "00_Whatsapp".wa_flows FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY insert_wa_flows ON "00_Whatsapp".wa_flows FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY update_wa_flows ON "00_Whatsapp".wa_flows FOR UPDATE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY delete_wa_flows ON "00_Whatsapp".wa_flows FOR DELETE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'wa_templates' AND policyname = 'select_wa_templates') THEN
+    CREATE POLICY select_wa_templates ON "00_Whatsapp".wa_templates FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY insert_wa_templates ON "00_Whatsapp".wa_templates FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY update_wa_templates ON "00_Whatsapp".wa_templates FOR UPDATE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY delete_wa_templates ON "00_Whatsapp".wa_templates FOR DELETE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'wa_contacts' AND policyname = 'select_wa_contacts') THEN
+    CREATE POLICY select_wa_contacts ON "00_Whatsapp".wa_contacts FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY select_wa_messages ON "00_Whatsapp".wa_messages FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY select_wa_flow_runs ON "00_Whatsapp".wa_flow_runs FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY select_wa_media ON "00_Whatsapp".wa_media FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY insert_wa_media ON "00_Whatsapp".wa_media FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = '00_Whatsapp' AND tablename = 'wa_translations' AND policyname = 'select_wa_translations') THEN
+    CREATE POLICY select_wa_translations ON "00_Whatsapp".wa_translations FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY insert_wa_translations ON "00_Whatsapp".wa_translations FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY update_wa_translations ON "00_Whatsapp".wa_translations FOR UPDATE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+    CREATE POLICY delete_wa_translations ON "00_Whatsapp".wa_translations FOR DELETE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'RLS policies initialized: %', SQLERRM;
+END $$;
 
-CREATE POLICY select_tenant_phone_numbers ON "00_Whatsapp".tenant_phone_numbers
-  FOR SELECT USING (tenant_id = ANY("00_Whatsapp".jwt_tenant_ids()));
+-- Apply direct table grants for all 10 existing tables
+GRANT ALL ON ALL TABLES IN SCHEMA "00_Whatsapp" TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA "00_Whatsapp" TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "00_Whatsapp" TO authenticated, anon;
 
-CREATE POLICY select_wa_flows ON "00_Whatsapp".wa_flows FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY insert_wa_flows ON "00_Whatsapp".wa_flows FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY update_wa_flows ON "00_Whatsapp".wa_flows FOR UPDATE USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY delete_wa_flows ON "00_Whatsapp".wa_flows FOR DELETE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+-- ------------------------------------------------------------
+-- 6. Supabase Storage Bucket Setup ('images')
+-- ------------------------------------------------------------
+CREATE SCHEMA IF NOT EXISTS storage;
 
-CREATE POLICY select_wa_templates ON "00_Whatsapp".wa_templates FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY insert_wa_templates ON "00_Whatsapp".wa_templates FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY update_wa_templates ON "00_Whatsapp".wa_templates FOR UPDATE USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY delete_wa_templates ON "00_Whatsapp".wa_templates FOR DELETE USING ("00_Whatsapp".has_phone_access(phone_number_id));
+-- Create public 'images' bucket (Max 500KB, image/webp MIME type strictly)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'images',
+  'images',
+  true,
+  512000, -- 500 KB limit in bytes
+  ARRAY['image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
-CREATE POLICY select_wa_contacts ON "00_Whatsapp".wa_contacts FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY select_wa_messages ON "00_Whatsapp".wa_messages FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY select_wa_flow_runs ON "00_Whatsapp".wa_flow_runs FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
+-- Enable RLS on storage.objects (Supabase Storage enables this natively)
+DO $$
+BEGIN
+  ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
 
-CREATE POLICY select_wa_media ON "00_Whatsapp".wa_media FOR SELECT USING ("00_Whatsapp".has_phone_access(phone_number_id));
-CREATE POLICY insert_wa_media ON "00_Whatsapp".wa_media FOR INSERT WITH CHECK ("00_Whatsapp".has_phone_access(phone_number_id));
+-- Policy 1: Public Read Access for 'images' bucket
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Public Read Access for images bucket'
+  ) THEN
+    CREATE POLICY "Public Read Access for images bucket"
+    ON storage.objects FOR SELECT
+    USING (bucket_id = 'images');
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END
+$$;
 
--- Note: wa_webhook_events has NO public policy, accessible strictly by service_role
+-- Policy 2: Authenticated & Service Role Upload Access for 'images' bucket
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Authenticated Upload Access for images bucket'
+  ) THEN
+    CREATE POLICY "Authenticated Upload Access for images bucket"
+    ON storage.objects FOR INSERT
+    TO authenticated, service_role
+    WITH CHECK (bucket_id = 'images');
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END
+$$;
+
+-- Policy 3: Authenticated & Service Role Delete Access for 'images' bucket
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies 
+    WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'Authenticated Delete Access for images bucket'
+  ) THEN
+    CREATE POLICY "Authenticated Delete Access for images bucket"
+    ON storage.objects FOR DELETE
+    TO authenticated, service_role
+    USING (bucket_id = 'images');
+  END IF;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END
+$$;
+
+-- ------------------------------------------------------------
+-- 7. Explicit Schema Grants for Existing Objects
+-- ------------------------------------------------------------
+GRANT USAGE ON SCHEMA "00_Whatsapp" TO service_role, authenticated, anon;
+GRANT ALL ON ALL TABLES IN SCHEMA "00_Whatsapp" TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA "00_Whatsapp" TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "00_Whatsapp" TO authenticated, anon;
+GRANT ALL ON ALL ROUTINES IN SCHEMA "00_Whatsapp" TO service_role, postgres, authenticated, anon;
+
+-- Reload PostgREST Schema Cache
+NOTIFY pgrst, 'reload schema';
+

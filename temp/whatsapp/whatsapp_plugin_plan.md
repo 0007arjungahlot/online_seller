@@ -208,20 +208,21 @@ Audit trail for raw inbound webhooks from Meta.
 
 Functions are strictly separated by execution tier and naming convention.
 
-### A. Main Tier RPCs (`main_Whatsapp_...`) — 10 Functions
+### A. Main Tier RPCs (`main_Whatsapp_...`) — 2 Consolidated Functions
 > **Privilege**: Callable by Authenticated session (Anon / Logged-in user)  
-> **Security**: Internally validates `has_phone_access` / tenant claims before execution. Never returns or touches access token secrets.
+> **Security**: Self-gated via tenant claims / `has_phone_access`. All operations execute inside an atomic transaction block (`BEGIN ... COMMIT`).
 
-1. **`"00_Whatsapp".main_Whatsapp_get_tenant_phone_numbers()`**: List all connected numbers accessible by tenant.
-2. **`"00_Whatsapp".main_Whatsapp_claim_phone_number(p_phone_number_id, p_tenant_id)`**: Link a phone number to tenant.
-3. **`"00_Whatsapp".main_Whatsapp_get_wa_flows(p_phone_number_id)`**: List all saved flows for active phone number.
-4. **`"00_Whatsapp".main_Whatsapp_upsert_wa_flow(p_id, p_phone_number_id, p_name, p_flow_data, p_is_active, p_version)`**: Save/update flow canvas diagram.
-5. **`"00_Whatsapp".main_Whatsapp_delete_wa_flow(p_flow_id, p_phone_number_id)`**: Delete a flow diagram.
-6. **`"00_Whatsapp".main_Whatsapp_get_wa_templates(p_phone_number_id)`**: List all template drafts & approved templates.
-7. **`"00_Whatsapp".main_Whatsapp_upsert_wa_template(p_id, p_phone_number_id, p_name, p_category, p_language, p_components, p_status)`**: Save/update draft template.
-8. **`"00_Whatsapp".main_Whatsapp_delete_wa_template(p_template_id, p_phone_number_id)`**: Delete a draft template.
-9. **`"00_Whatsapp".main_Whatsapp_get_wa_contacts(p_phone_number_id, p_limit, p_offset)`**: List contacts for inbox view.
-10. **`"00_Whatsapp".main_Whatsapp_get_wa_messages(p_phone_number_id, p_contact_id, p_limit, p_offset)`**: List conversation message history for a contact.
+1. **`"00_Whatsapp".main_Whatsapp_security(p_action TEXT, p_payload JSONB)`**: High-Security & Vault Management Router.
+   - Action `'claim_phone'`: Links phone number to tenant account.
+   - Action `'upsert_token'`: Encrypts and stores access token into Vault (`helper_Whatsapp_upsert_wa_token`).
+   - Action `'disconnect_phone'`: Removes Vault secret and marks status disconnected (`helper_Whatsapp_disconnect_wa_phone`).
+
+2. **`"00_Whatsapp".main_Whatsapp_action(p_action TEXT, p_payload JSONB)`**: Consolidated Operational Dispatcher (CRUD & Metadata).
+   - Action `'get_phone_numbers'`: Lists all connected phone numbers accessible by tenant.
+   - Actions `'get_flows'`, `'upsert_flow'`, `'delete_flow'`: Flow canvas diagram CRUD operations.
+   - Actions `'get_templates'`, `'upsert_template'`, `'delete_template'`: Template draft CRUD operations.
+   - Actions `'get_contacts'`, `'get_messages'`: Inbox conversation history & contact listing.
+   - Action `'get_schema_tables'`: Returns accessible database schemas, tables, and column metadata for the flow builder DB Lookup node.
 
 ---
 

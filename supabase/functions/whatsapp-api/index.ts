@@ -10,14 +10,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-url, x-supabase-key",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS, PUT, DELETE",
   "Content-Type": "application/json"
 };
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
   try {
@@ -54,6 +54,11 @@ Deno.serve(async (req: Request) => {
 
       case "upload-media":
         result = await handleUploadMedia(supabase, body);
+        break;
+
+      case "get-conversation-analytics":
+      case "get_meta_cost_analytics":
+        result = await handleGetMetaConversationAnalytics(supabase, body);
         break;
 
       default:
@@ -342,3 +347,171 @@ async function handleUploadMedia(supabase: any, body: any) {
     db_media_id: mediaId
   };
 }
+
+// ------------------------------------------------------------
+// Internal Action Handler 7: Fetch Real Meta Conversation & Cost Analytics
+// ------------------------------------------------------------
+async function handleGetMetaConversationAnalytics(supabase: any, body: any) {
+  const { phone_number_id, days = 30 } = body;
+
+  if (!phone_number_id) {
+    throw new Error("Missing required phone_number_id");
+  }
+
+  // 1. Fetch Phone Details (waba_id) & Access Token
+  const { data: phoneRow, error: phoneErr } = await supabase
+    .from("whatsapp_phone_numbers")
+    .select("waba_id, display_phone_number")
+    .eq("phone_number_id", phone_number_id)
+    .single();
+
+  if (phoneErr || !phoneRow) {
+    throw new Error(`Phone number not found: ${phoneErr?.message || "Invalid ID"}`);
+  }
+
+  const { data: accessToken } = await supabase.rpc("helper_whatsapp_get_wa_token", {
+    p_phone_number_id: phone_number_id
+  });
+
+  if (!accessToken) {
+    throw new Error("Meta Access Token missing in Vault for this phone number");
+  }
+
+  const wabaId = phoneRow.waba_id;
+  const endTimestamp = Math.floor(Date.now() / 1000);
+  const startTimestamp = Math.floor((Date.now() - days * 86400000) / 1000);
+
+  try {
+    // 2. Query Meta Graph API Conversation Analytics Endpoint
+    const url = `https://graph.facebook.com/v18.0/${wabaId}?fields=conversation_analytics.start(${startTimestamp}).end(${endTimestamp}).granularity(DAILY).phone_numbers(["${phone_number_id}"]).dimensions(["CONVERSATION_CATEGORY","CONVERSATION_TYPE"])`;
+
+    const metaRes = await fetch(url, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const metaData = await metaRes.json();
+
+    if (!metaRes.ok || metaData.error) {
+      console.warn("Meta Conversation Analytics notice:", JSON.stringify(metaData.error || metaData));
+      const plainReason = translateMetaErrorToPlainEnglish(metaData.error || metaData);
+      return {
+        is_meta_source: false,
+        waba_id: wabaId,
+        phone_number_id,
+        total_cost_usd: 0,
+        currency: "USD",
+        free_tier_conversations: 0,
+        categories: {
+          marketing: { conversations: 0, cost_usd: 0 },
+          utility: { conversations: 0, cost_usd: 0 },
+          service: { conversations: 0, cost_usd: 0 },
+          authentication: { conversations: 0, cost_usd: 0 }
+        },
+        time_series: [],
+        notice: plainReason
+      };
+    }
+
+    const rawDataPoints = metaData.conversation_analytics?.data?.[0]?.data_points || [];
+    let totalCostUsd = 0;
+    let freeTierCount = 0;
+    const categories = {
+      marketing: { conversations: 0, cost_usd: 0 },
+      utility: { conversations: 0, cost_usd: 0 },
+      service: { conversations: 0, cost_usd: 0 },
+      authentication: { conversations: 0, cost_usd: 0 }
+    };
+
+    const dailyMap: Record<string, { date: string; cost: number; conversations: number; marketing: number; utility: number; service: number }> = {};
+
+    for (const dp of rawDataPoints) {
+      const convCount = Number(dp.conversation || 0);
+      const costVal = Number(dp.cost || 0);
+      const cat = String(dp.conversation_category || "SERVICE").toLowerCase();
+      const convType = String(dp.conversation_type || "");
+
+      if (convType === "FREE_TIER" || cat === "free_tier") {
+        freeTierCount += convCount;
+      } else if (categories[cat as keyof typeof categories]) {
+        categories[cat as keyof typeof categories].conversations += convCount;
+        categories[cat as keyof typeof categories].cost_usd += costVal;
+      }
+
+      totalCostUsd += costVal;
+
+      if (dp.start) {
+        const dateKey = new Date(dp.start * 1000).toISOString().slice(0, 10);
+        if (!dailyMap[dateKey]) {
+          dailyMap[dateKey] = { date: dateKey, cost: 0, conversations: 0, marketing: 0, utility: 0, service: 0 };
+        }
+        dailyMap[dateKey].cost += costVal;
+        dailyMap[dateKey].conversations += convCount;
+        if (cat === "marketing") dailyMap[dateKey].marketing += convCount;
+        if (cat === "utility") dailyMap[dateKey].utility += convCount;
+        if (cat === "service") dailyMap[dateKey].service += convCount;
+      }
+    }
+
+    return {
+      is_meta_source: true,
+      waba_id: wabaId,
+      phone_number_id,
+      total_cost_usd: Number(totalCostUsd.toFixed(2)),
+      currency: "USD",
+      free_tier_conversations: freeTierCount,
+      categories,
+      time_series: Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date))
+    };
+
+  } catch (err: any) {
+    console.error("Failed querying Meta Conversation Analytics:", err);
+    return {
+      is_meta_source: false,
+      total_cost_usd: 0,
+      currency: "USD",
+      free_tier_conversations: 0,
+      categories: {
+        marketing: { conversations: 0, cost_usd: 0 },
+        utility: { conversations: 0, cost_usd: 0 },
+        service: { conversations: 0, cost_usd: 0 },
+        authentication: { conversations: 0, cost_usd: 0 }
+      },
+      time_series: [],
+      notice: translateMetaErrorToPlainEnglish(err)
+    };
+  }
+}
+
+// ------------------------------------------------------------
+// Helper: Translate Meta Error Codes to Plain English
+// ------------------------------------------------------------
+function translateMetaErrorToPlainEnglish(metaErr: any): string {
+  if (!metaErr) {
+    return "Meta conversation analytics is currently preparing. Official billing records are updated daily by Meta.";
+  }
+
+  const raw = typeof metaErr === "string" ? metaErr : metaErr.message || JSON.stringify(metaErr);
+  const msg = raw.toLowerCase();
+  const code = metaErr.code || 0;
+
+  if (code === 190 || msg.includes("token") || msg.includes("session") || msg.includes("unauthenticated")) {
+    return "Your Meta Access Token has expired or is invalid. Please update your token in the Channel Onboarding settings.";
+  }
+  if (code === 200 || msg.includes("permission") || msg.includes("access") || msg.includes("scope")) {
+    return "Your Meta Access Token is missing permissions to view WhatsApp Analytics. Ensure 'whatsapp_business_messaging' is enabled in Meta Business Manager.";
+  }
+  if (code === 100 || msg.includes("param") || msg.includes("data") || msg.includes("conversation_analytics")) {
+    return "Meta requires active messaging history before official billing reports appear. Live estimated spend is displayed above in the meantime.";
+  }
+  if (msg.includes("network") || msg.includes("fetch") || msg.includes("timeout") || msg.includes("connection")) {
+    return "Unable to reach Meta's servers right now. Please check your internet connection and try syncing again.";
+  }
+
+  return "Meta was temporarily unable to return billing records. Your estimated live data is being shown.";
+}
+
+
