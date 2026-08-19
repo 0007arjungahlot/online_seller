@@ -45,7 +45,7 @@ interface MetricEntry {
 // ---------------------------------------------------------------------------
 interface TenantWithAccount {
   id:                    string;
-  sync_cursor:           string | null;
+  last_sync:             string | null;
   consecutive_sync_failures: number;
   accounts: Array<{
     public_key:          string;
@@ -117,7 +117,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .from("00_Razorpay.tenants")
     .select(`
       id,
-      sync_cursor,
+      last_sync,
       consecutive_sync_failures,
       accounts:00_Razorpay.accounts(public_key, secret_key_vault_id, mode, status)
     `)
@@ -182,8 +182,8 @@ async function syncTenant(
   }
 
   // Determine sync window
-  const fromTimestamp = tenant.sync_cursor
-    ? Math.floor(new Date(tenant.sync_cursor).getTime() / 1000)
+  const fromTimestamp = tenant.last_sync
+    ? Math.floor(new Date(tenant.last_sync).getTime() / 1000)
     : 0;
 
   const toTimestamp = Math.floor(Date.now() / 1000);

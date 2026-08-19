@@ -498,7 +498,7 @@ DECLARE
   v_old_cursor timestamptz;
 BEGIN
   -- Lock the tenant row to prevent concurrent sync cursor advances
-  SELECT sync_cursor
+  SELECT last_sync
     INTO v_old_cursor
     FROM "00_Razorpay".tenants
    WHERE id = p_tenant_id
@@ -510,7 +510,7 @@ BEGIN
 
   -- Advance the cursor
   UPDATE "00_Razorpay".tenants
-     SET sync_cursor = p_new_cursor,
+     SET last_sync   = p_new_cursor,
          updated_at  = now()
    WHERE id = p_tenant_id;
 
@@ -518,8 +518,8 @@ BEGIN
 END;
 $$;
 
--- Add sync_cursor column to tenants (idempotent)
-ALTER TABLE "00_Razorpay".tenants ADD COLUMN IF NOT EXISTS sync_cursor timestamptz;
+-- Add last_sync column to tenants (idempotent)
+ALTER TABLE "00_Razorpay".tenants ADD COLUMN IF NOT EXISTS last_sync timestamptz;
 -- Track consecutive sync failures per tenant
 ALTER TABLE "00_Razorpay".tenants ADD COLUMN IF NOT EXISTS consecutive_sync_failures int NOT NULL DEFAULT 0;
 

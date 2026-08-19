@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".tenants (
   id                        uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   name                      text        NOT NULL,
   phone_number              text,                        -- for looking up tenant by linked number
-  sync_cursor               timestamptz,                 -- cursor for transaction history sync
+  last_sync                 timestamptz,                 -- timestamp of last successful transaction sync
   consecutive_sync_failures int         NOT NULL DEFAULT 0, -- sync failure streak tracker
   created_at                timestamptz NOT NULL DEFAULT now(),
   updated_at                timestamptz NOT NULL DEFAULT now()
