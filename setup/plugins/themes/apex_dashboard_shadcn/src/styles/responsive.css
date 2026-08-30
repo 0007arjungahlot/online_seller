@@ -1,0 +1,95 @@
+/**
+ * Responsive breakpoint utilities
+ *
+ * Breakpoints (mobile-first):
+ *   sm:  640px  (large phone / small tablet)
+ *   md:  768px  (tablet portrait)
+ *   lg:  1024px (tablet landscape / small desktop)
+ *   xl:  1280px (desktop)
+ *   2xl: 1536px (large desktop)
+ *
+ * Layout grid system:
+ *   .container — centred, max-width responsive wrapper
+ *   .grid-auto — auto-responsive grid (min 16rem per col)
+ *   .grid-auto-sm — tighter grid (min 12rem per col)
+ *
+ * Sidebar responsive:
+ *   On mobile (< lg) sidebar collapses to overlay.
+ *   The sidebar-w CSS variable drives the content margin.
+ *
+ * Chart heights (responsive via clamp):
+ *   Charts use clamp() so they scale between mobile and desktop.
+ */
+
+/* ── Container ───────────────────────────────────────────────────────────── */
+.container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+@media (min-width: 640px)  { .container { max-width: 640px;  padding-inline: var(--space-6); } }
+@media (min-width: 768px)  { .container { max-width: 768px;  } }
+@media (min-width: 1024px) { .container { max-width: 1024px; padding-inline: var(--space-8); } }
+@media (min-width: 1280px) { .container { max-width: 1280px; } }
+@media (min-width: 1536px) { .container { max-width: 1440px; } }
+
+/* ── Responsive grid helpers ─────────────────────────────────────────────── */
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+.grid-auto-sm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+.grid-auto-lg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* ── Sidebar responsive (drives AppShellLayout) ──────────────────────────── */
+/* Desktop (>= lg): sidebar is fixed inline */
+@media (min-width: 1024px) {
+  :root {
+    --sidebar-visible: 1;
+  }
+}
+/* Mobile / tablet: sidebar becomes overlay (width = 0 for content offset) */
+@media (max-width: 1023px) {
+  :root {
+    --sidebar-w: 0rem;
+  }
+}
+
+/* ── Visibility helpers ──────────────────────────────────────────────────── */
+.hide-sm { display: none; }
+.show-sm { display: revert; }
+
+@media (min-width: 640px) {
+  .hide-sm { display: revert; }
+  .show-sm { display: none; }
+}
+
+.hide-md { display: none; }
+.show-md { display: revert; }
+@media (min-width: 768px) {
+  .hide-md { display: revert; }
+  .show-md { display: none; }
+}
+
+.hide-lg { display: none; }
+.show-lg { display: revert; }
+@media (min-width: 1024px) {
+  .hide-lg { display: revert; }
+  .show-lg { display: none; }
+}
+
+/* ── Responsive chart height (use as style={{ height: 'var(--chart-h)' }}) ── */
+:root {
+  --chart-h-sm: clamp(12rem, 25vh, 16rem);   /* small chart   */
+  --chart-h:    clamp(16rem, 35vh, 22rem);   /* default chart */
+  --chart-h-lg: clamp(20rem, 45vh, 28rem);   /* tall chart    */
+}
