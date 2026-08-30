@@ -4,7 +4,11 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "setup/*",
+    "setup/plugins/*",
+    "setup/plugins/portals/*",
+    "setup/plugins/themes/*"
   ],
   "devDependencies": {
     "lightningcss-win32-x64-msvc": "^1.33.0"

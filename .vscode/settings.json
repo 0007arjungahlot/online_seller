@@ -1,16 +1,9 @@
 {
-  // Enable Deno language server for the edge-functions folder
-  "deno.enable": true,
+  "deno.enable": false,
   "deno.enablePaths": [
-    "supabase/razorpay-plugin/edge-functions"
+    "./supabase/razorpay-plugin/edge-functions"
   ],
-  // Disable the built-in VS Code TypeScript server for those same paths
-  // so they don't fight the Deno server.
-  "deno.unstable": false,
   "deno.lint": true,
-  "deno.config": "supabase/razorpay-plugin/edge-functions/deno.json",
-
-  // Tell VS Code's built-in TS server to ignore files in edge-function folders
-  "typescript.tsdk": "node_modules/typescript/lib",
-  "javascript.validate.enable": false
+  "deno.unstable": false,
+  "deno.importMap": "./supabase/razorpay-plugin/edge-functions/deno.json"
 }

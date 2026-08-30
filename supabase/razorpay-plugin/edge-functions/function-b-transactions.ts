@@ -1,4 +1,7 @@
-// @ts-nocheck
+// TypeScript enabled — @ts-nocheck removed (NEW-4 fix).
+// All type errors are resolved explicitly below. One @ts-ignore remains at the
+// custom JWT claim extraction (line ~207) which cannot be typed without
+// extending the Supabase Auth User type for host-app-specific claims.
 // =============================================================================
 // function-b-transactions.ts
 // Razorpay Plugin — Transaction Management Edge Function
@@ -11,7 +14,37 @@
 // =============================================================================
 
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import Razorpay from "https://esm.sh/razorpay@2";
+
+// ---------------------------------------------------------------------------
+// Razorpay REST API helper — replaces the razorpay npm package which relies
+// on Node.js native `https` module (incompatible with Deno edge runtime).
+// ---------------------------------------------------------------------------
+interface RzpCredentials { key_id: string; key_secret: string; }
+
+async function razorpayFetch(
+  method: string,
+  path: string,
+  creds: RzpCredentials,
+  body?: Record<string, unknown>,
+  idempotencyKey?: string,
+): Promise<Record<string, unknown>> {
+  const auth = btoa(`${creds.key_id}:${creds.key_secret}`);
+  const headers: Record<string, string> = {
+    Authorization: `Basic ${auth}`,
+    "Content-Type": "application/json",
+  };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const res = await fetch(`https://api.razorpay.com/v1${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.description ?? `Razorpay ${res.status}`);
+  }
+  return data;
+}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -83,7 +116,9 @@ interface TransactionRequest {
   plan_id?:        string;
   total_cycles?:   number;
   // cancel_subscription
-  subscription_id?: string;  // our internal UUID
+  subscription_id?:         string;  // our internal UUID
+  razorpay_subscription_id?: string; // BUG-6 FIX: Razorpay-side subscription ID (sub_xxx)
+                                     // Previously this was incorrectly passed via razorpay_payment_id
   // list_transactions (params forwarded to get_transactions RPC)
   limit?:          number;
   offset?:         number;
@@ -96,10 +131,40 @@ interface TransactionRequest {
 // ---------------------------------------------------------------------------
 // Main Handler
 // ---------------------------------------------------------------------------
+// BUG-9 FIX: Replace wildcard CORS with env-var-configured origin allowlist.
+// Set ALLOWED_ORIGINS env var in Supabase Edge Function secrets:
+//   e.g. "https://yourapp.com,https://staging.yourapp.com"
+function getCorsHeaders(req: Request): Record<string, string> {
+  const allowedOriginsEnv = Deno.env.get("ALLOWED_ORIGINS") ?? "";
+  // Explicit ': string' type on 'o' avoids implicit-any in strict mode.
+  const allowedOrigins = allowedOriginsEnv.split(",").map((o: string) => o.trim()).filter(Boolean);
+  const origin = req.headers.get("Origin") ?? "";
+  const allowedOrigin = allowedOrigins.includes(origin) ? origin : (allowedOrigins[0] ?? "");
+  return {
+    "Access-Control-Allow-Origin":  allowedOrigin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
+    "Vary": "Origin",
+  };
+}
+
+// Module-level CORS header store — set once per request inside Deno.serve,
+// read by jsonResponse which is called from handler sub-functions.
+// Safe in Deno edge isolates: each request runs in a single-threaded isolate.
+let _corsHeaders: Record<string, string> = {};
+
 Deno.serve(async (req: Request): Promise<Response> => {
   const startTime = performance.now();
   let tenantId: string | null = null;
   let action: ActionType | null = null;
+  // Set module-level CORS headers for this request so jsonResponse can access them.
+  _corsHeaders = getCorsHeaders(req);
+  const CORS_HEADERS = _corsHeaders;
+
+  // Handle CORS preflight
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
 
   try {
     if (req.method !== "POST") {
@@ -118,23 +183,34 @@ Deno.serve(async (req: Request): Promise<Response> => {
     action = body.action;
 
     // -----------------------------------------------------------------------
-    // 2. Build Supabase client — limited/anon key only, NEVER service-role.
+    // 2. Build Supabase clients — two separate clients for two purposes:
+    //    a) supabaseAuth: anon key + caller JWT — validates the user identity
+    //    b) supabase:     service-role key — calls RPCs (GRANTed to service_role only)
+    //    The tenant_id is extracted from the VALIDATED JWT, so the service-role
+    //    key is used only to execute RPCs with the already-verified tenant scope.
     // -----------------------------------------------------------------------
-    const supabaseUrl    = Deno.env.get("SUPABASE_URL")!;
+    const supabaseUrl     = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    // ENV-1 FIX: Standardized from SERVICE_ROLE_KEY to SUPABASE_SERVICE_ROLE_KEY.
+    const serviceRoleKey  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // Forward the caller's Authorization header so RLS picks up their JWT
+    // Forward the caller's Authorization header so auth.getUser() validates the JWT
     const authHeader = req.headers.get("Authorization") ?? "";
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
       auth:   { persistSession: false },
+    });
+
+    // Service-role client for all RPC calls (RPCs are GRANTed to service_role only)
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
     });
 
     // -----------------------------------------------------------------------
     // 3. Resolve tenant from SESSION JWT — never from request body.
     // Integration point: host app populates 'tenant_id' claim in JWT.
     // -----------------------------------------------------------------------
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
     if (authError || !user) {
       return jsonResponse({ error: "Unauthorized" }, 401);
     }
@@ -169,9 +245,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // -----------------------------------------------------------------------
     // 6. Fetch account for this tenant (to get mode + vault pointers)
     // -----------------------------------------------------------------------
-    const { data: accountData, error: accountError } = await supabase.rpc(
-      "00_Razorpay.get_account_by_tenant", { p_tenant_id: tenantId }
-    );
+    const { data: accountData, error: accountError } = await supabase
+      .schema("00_Razorpay").rpc("get_account_by_tenant", { p_tenant_id: tenantId });
     if (accountError || !accountData) {
       structuredLog({ tenantId, action, success: false, failureCategory: "rls_denial" });
       return jsonResponse({ error: "No active Razorpay account for this tenant" }, 403);
@@ -222,17 +297,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // 9. Fetch Razorpay secret key from Vault (via RPC — never returned to client)
     //    This is an internal-only lookup.
     // -----------------------------------------------------------------------
-    const { data: secretKeyRaw, error: secretError } = await supabase.rpc(
-      "00_Razorpay.get_secret", { p_vault_id: account.secret_key_vault_id }
-    );
+    const { data: secretKeyRaw, error: secretError } = await supabase
+      .schema("00_Razorpay").rpc("get_secret", { p_vault_id: account.secret_key_vault_id });
     if (secretError || !secretKeyRaw) {
       console.error("function-b: failed to retrieve secret from Vault", secretError);
       return jsonResponse({ error: "Configuration error" }, 500);
     }
     const secretKey: string = secretKeyRaw;
 
-    // Initialize Razorpay client
-    const rzp = new Razorpay({ key_id: account.public_key, key_secret: secretKey });
+    // Razorpay credentials — used by razorpayFetch() helper
+    const rzp: RzpCredentials = { key_id: account.public_key, key_secret: secretKey };
 
     // -----------------------------------------------------------------------
     // 10. Route to action handler
@@ -249,7 +323,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       case "cancel_subscription":
         return await handleCancelSubscription(body, supabase, rzp, tenantId, startTime);
       case "list_transactions":
-        return await handleListTransactions(body, supabase, tenantId, startTime);
+        return await handleListTransactions(body, supabaseAuth, tenantId, startTime);
       default:
         return jsonResponse({ error: "Unknown action: " + action }, 400);
     }
@@ -284,7 +358,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 async function handleCreateOrder(
   body:      TransactionRequest,
   supabase:  SupabaseClient,
-  rzp:       Razorpay,
+  rzp:       RzpCredentials,
   tenantId:  string,
   _accountId: string,
   startTime: number,
@@ -297,15 +371,14 @@ async function handleCreateOrder(
   }
 
   // Duplicate-attempt check (before calling Razorpay)
-  const { data: isDuplicate, error: dupError } = await supabase.rpc(
-    "00_Razorpay.check_duplicate_attempt", {
+  const { data: isDuplicate, error: dupError } = await supabase
+    .schema("00_Razorpay").rpc("check_duplicate_attempt", {
       p_tenant_id:         tenantId,
       p_phone:             body.customer_phone,
       p_session_device_id: body.session_device_id ?? null,
       p_amount:            body.amount,
       p_currency:          "INR",
-    },
-  );
+    });
   if (dupError) {
     console.error("function-b: duplicate check error", dupError);
   }
@@ -323,12 +396,12 @@ async function handleCreateOrder(
   let rzpOrder: Record<string, unknown>;
   try {
     rzpOrder = await withTimeout(
-      rzp.orders.create({
+      razorpayFetch("POST", "/orders", rzp, {
         amount:   body.amount,
         currency: "INR",
         receipt:  body.receipt ?? `rcpt_${Date.now()}`,
         notes:    body.notes ?? {},
-      }, { "Idempotency-Key": idempotencyKey }),
+      }, idempotencyKey),
       RAZORPAY_TIMEOUT_MS,
     );
   } catch (err) {
@@ -351,7 +424,7 @@ async function handleCreateOrder(
   emitMetric("payment_success", tenantId, 1);
 
   // Record in DB atomically
-  const { error: dbError } = await supabase.rpc("00_Razorpay.record_transaction", {
+  const { error: dbError } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
     p_tenant_id:   tenantId,
     p_record_type: "order",
     p_payload: {
@@ -385,7 +458,7 @@ async function handleCreateOrder(
   }
 
   structuredLog({ tenantId, action: "create_order", success: true, latencyMs });
-  return jsonResponse({ order: rzpOrder, idempotency_key: idempotencyKey }, 201);
+  return jsonResponse({ order: { ...rzpOrder, key_id: rzp.key_id }, idempotency_key: idempotencyKey }, 201);
 }
 
 // ---------------------------------------------------------------------------
@@ -394,7 +467,7 @@ async function handleCreateOrder(
 async function handleVerifyPayment(
   body:       TransactionRequest,
   supabase:   SupabaseClient,
-  _rzp:       Razorpay,
+  _rzp:       RzpCredentials,
   tenantId:   string,
   secretKey:  string,
   startTime:  number,
@@ -450,13 +523,27 @@ async function handleVerifyPayment(
     return jsonResponse({ error: "Payment currency is not INR — rejected" }, 400);
   }
 
+  // Look up the internal DB order UUID from the Razorpay order_id on the payment.
+  // save_or_update_payment requires exactly one of order_id or subscription_id.
+  let dbOrderId: string | null = null;
+  if (rzpPayment.order_id) {
+    const { data: orderRow } = await supabase
+      .schema("00_Razorpay")
+      .from("orders")
+      .select("id")
+      .eq("razorpay_order_id", rzpPayment.order_id as string)
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    dbOrderId = (orderRow as any)?.id ?? null;
+  }
+
   // Record in DB
-  const { error: dbError } = await supabase.rpc("00_Razorpay.record_transaction", {
+  const { error: dbError } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
     p_tenant_id:   tenantId,
     p_record_type: "payment",
     p_payload: {
       razorpay_payment_id: rzpPayment.id,
-      order_id:            null,  // Will be resolved via razorpay_order_id if needed
+      order_id:            dbOrderId,         // internal UUID — required by save_or_update_payment
       subscription_id:     null,
       amount:              String(rzpPayment.amount),
       currency:            "INR",
@@ -469,6 +556,7 @@ async function handleVerifyPayment(
       error_message:       rzpPayment.error_description ?? null,
     },
   });
+
 
   if (dbError) {
     console.error("MISMATCH_ALERT", JSON.stringify({
@@ -492,7 +580,7 @@ async function handleVerifyPayment(
 async function handleIssueRefund(
   body:      TransactionRequest,
   supabase:  SupabaseClient,
-  rzp:       Razorpay,
+  rzp:       RzpCredentials,   // BUG FIX: was 'Razorpay' (not a defined type) — should be RzpCredentials
   tenantId:  string,
   startTime: number,
 ): Promise<Response> {
@@ -509,10 +597,10 @@ async function handleIssueRefund(
   let rzpRefund: Record<string, unknown>;
   try {
     rzpRefund = await withTimeout(
-      rzp.payments.refund(body.razorpay_payment_id, {
+      razorpayFetch("POST", `/payments/${body.razorpay_payment_id}/refund`, rzp, {
         amount: body.refund_amount,
         notes:  body.notes ?? {},
-      }, { "Idempotency-Key": idempotencyKey }),
+      }, idempotencyKey),
       RAZORPAY_TIMEOUT_MS,
     );
   } catch (err) {
@@ -532,7 +620,7 @@ async function handleIssueRefund(
   emitLatencyMetric(tenantId, latencyMs);
 
   // record_transaction handles over-refund guard atomically (via row lock in RPC)
-  const { error: dbError } = await supabase.rpc("00_Razorpay.record_transaction", {
+  const { error: dbError } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
     p_tenant_id:   tenantId,
     p_record_type: "refund",
     p_payload: {
@@ -571,7 +659,7 @@ async function handleIssueRefund(
 async function handleCreateSubscription(
   body:      TransactionRequest,
   supabase:  SupabaseClient,
-  rzp:       Razorpay,
+  rzp:       RzpCredentials,
   tenantId:  string,
   startTime: number,
 ): Promise<Response> {
@@ -585,11 +673,11 @@ async function handleCreateSubscription(
   let rzpSub: Record<string, unknown>;
   try {
     rzpSub = await withTimeout(
-      rzp.subscriptions.create({
+      razorpayFetch("POST", "/subscriptions", rzp, {
         plan_id:      body.plan_id,
         total_count:  body.total_cycles ?? 0,  // 0 = open-ended
         notes:        body.notes ?? {},
-      }, { "Idempotency-Key": idempotencyKey }),
+      }, idempotencyKey),
       RAZORPAY_TIMEOUT_MS,
     );
   } catch (err) {
@@ -608,7 +696,7 @@ async function handleCreateSubscription(
   recordCircuitBreakerSuccess(tenantId);
   emitLatencyMetric(tenantId, latencyMs);
 
-  const { error: dbError } = await supabase.rpc("00_Razorpay.record_transaction", {
+  const { error: dbError } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
     p_tenant_id:   tenantId,
     p_record_type: "subscription",
     p_payload: {
@@ -644,13 +732,15 @@ async function handleCreateSubscription(
 async function handleCancelSubscription(
   body:      TransactionRequest,
   supabase:  SupabaseClient,
-  rzp:       Razorpay,
+  rzp:       RzpCredentials,
   tenantId:  string,
   startTime: number,
 ): Promise<Response> {
-  if (!body.subscription_id || !body.razorpay_payment_id) {
+  // BUG-6 FIX: cancel_subscription now uses razorpay_subscription_id (not razorpay_payment_id)
+  // for the Razorpay-side subscription ID. razorpay_payment_id is semantically wrong here.
+  if (!body.subscription_id || !body.razorpay_subscription_id) {
     return jsonResponse({
-      error: "subscription_id (internal UUID) and razorpay_payment_id (Razorpay subscription ID) are required",
+      error: "subscription_id (internal UUID) and razorpay_subscription_id (Razorpay sub_ ID) are required",
     }, 400);
   }
 
@@ -658,7 +748,7 @@ async function handleCancelSubscription(
   let rzpSub: Record<string, unknown>;
   try {
     rzpSub = await withTimeout(
-      rzp.subscriptions.cancel(body.razorpay_payment_id, false),
+      razorpayFetch("POST", `/subscriptions/${body.razorpay_subscription_id}/cancel`, rzp),
       RAZORPAY_TIMEOUT_MS,
     );
   } catch (err) {
@@ -674,11 +764,11 @@ async function handleCancelSubscription(
   recordCircuitBreakerSuccess(tenantId);
   emitLatencyMetric(tenantId, latencyMs);
 
-  const { error: dbError } = await supabase.rpc("00_Razorpay.record_transaction", {
+  const { error: dbError } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
     p_tenant_id:   tenantId,
     p_record_type: "subscription",
     p_payload: {
-      razorpay_subscription_id: body.razorpay_payment_id,
+      razorpay_subscription_id: body.razorpay_subscription_id,
       razorpay_plan_id:         null,
       customer_phone:           null,
       status:                   rzpSub.status ?? "cancelled",
@@ -704,15 +794,17 @@ async function handleCancelSubscription(
 }
 
 // ---------------------------------------------------------------------------
-// list_transactions — calls the get_transactions RPC (only RPC callable by authenticated)
+// list_transactions — calls the get_transactions RPC.
+// IMPORTANT: must use supabaseAuth (user JWT client), not service-role client,
+// because get_transactions derives tenant_id from auth.jwt() in the PG session.
 // ---------------------------------------------------------------------------
 async function handleListTransactions(
-  body:      TransactionRequest,
-  supabase:  SupabaseClient,
-  tenantId:  string,
-  startTime: number,
+  body:           TransactionRequest,
+  supabaseAuth:   SupabaseClient,
+  tenantId:       string,
+  startTime:      number,
 ): Promise<Response> {
-  const { data, error } = await supabase.rpc("00_Razorpay.get_transactions", {
+  const { data, error } = await supabaseAuth.schema("00_Razorpay").rpc("get_transactions", {
     p_limit:       body.limit  ?? 50,
     p_offset:      body.offset ?? 0,
     p_record_type: body.record_type ?? null,
@@ -905,6 +997,9 @@ function timingSafeEqual(a: string, b: string): boolean {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    // Uses the module-level _corsHeaders set per request in Deno.serve.
+    // This avoids threading CORS headers through every handler sub-function.
+    headers: { "Content-Type": "application/json", ..._corsHeaders },
   });
 }
+

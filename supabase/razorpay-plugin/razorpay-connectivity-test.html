@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Razorpay Plugin — Dev Test Harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #080a10;
+    --surface: #0f1117;
+    --surface2: #161922;
+    --border: #1e2230;
+    --border2: #272b3a;
+    --text: #e2e6f0;
+    --muted: #6b7280;
+    --accent: #ff8c28;
+    --accent-dim: rgba(255,140,40,0.12);
+    --accent-hover: #ffa04d;
+    --green: #22c55e;
+    --green-dim: rgba(34,197,94,0.12);
+    --red: #ef4444;
+    --red-dim: rgba(239,68,68,0.12);
+    --yellow: #f59e0b;
+    --yellow-dim: rgba(245,158,11,0.12);
+    --blue: #3b82f6;
+    --blue-dim: rgba(59,130,246,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 32px 16px 64px;
+  }
+
+  .page-wrap { max-width: 620px; margin: 0 auto; }
+
+  /* Header */
+  .header { margin-bottom: 32px; }
+  .header h1 {
+    font-size: 20px; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .header h1 .chip {
+    font-size: 10px; font-weight: 600; background: var(--accent-dim);
+    color: var(--accent); border: 1px solid var(--accent);
+    padding: 2px 8px; border-radius: 999px; letter-spacing: 0.05em;
+  }
+  .header p { color: var(--muted); margin-top: 6px; font-size: 12px; line-height: 1.6; }
+
+  /* Steps nav */
+  .steps-nav {
+    display: flex; gap: 0; margin-bottom: 24px;
+    border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
+  }
+  .step-tab {
+    flex: 1; padding: 11px 8px; text-align: center; cursor: pointer;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    background: var(--surface); border: none; outline: none;
+    transition: all 0.18s; position: relative; letter-spacing: 0.03em;
+  }
+  .step-tab:not(:last-child) { border-right: 1px solid var(--border); }
+  .step-tab.active { background: var(--surface2); color: var(--accent); }
+  .step-tab.done { color: var(--green); }
+  .step-tab .dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor; margin-right: 5px; vertical-align: middle;
+    position: relative; top: -1px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px; margin-bottom: 16px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+  }
+  .card-badge {
+    font-size: 10px; font-weight: 600; padding: 2px 8px;
+    border-radius: 999px; letter-spacing: 0.04em;
+  }
+  .card-badge.required { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(255,140,40,0.3); }
+  .card-badge.optional { background: var(--surface2); color: var(--muted); border: 1px solid var(--border2); }
+  .card-badge.done { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+
+  /* Form fields */
+  label {
+    display: block; font-size: 11px; font-weight: 500;
+    color: var(--muted); margin: 14px 0 5px; letter-spacing: 0.02em;
+  }
+  label .hint { font-weight: 400; opacity: 0.7; margin-left: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 12px; border-radius: 8px;
+    border: 1px solid var(--border2); background: var(--bg);
+    color: var(--text); font-size: 12.5px; font-family: inherit; outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); opacity: 0.6; }
+  textarea { resize: vertical; min-height: 56px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Buttons */
+  .btn {
+    display: block; width: 100%; margin-top: 16px; padding: 12px;
+    border: none; border-radius: 9px; font-weight: 600; font-size: 13px;
+    cursor: pointer; transition: all 0.15s; font-family: inherit;
+  }
+  .btn-primary { background: var(--accent); color: #0a0a0a; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(255,140,40,0.25); }
+  .btn-secondary {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--border2); margin-top: 10px;
+  }
+  .btn-secondary:hover:not(:disabled) { background: var(--surface2); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  /* Log output */
+  .log-wrap { margin-top: 14px; }
+  .log {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    white-space: pre-wrap; word-break: break-all; line-height: 1.6;
+    background: var(--bg); border-radius: 8px; padding: 12px;
+    max-height: 200px; overflow-y: auto; border: 1px solid var(--border);
+    display: none;
+  }
+  .log.success { color: #6fd88a; border-color: rgba(34,197,94,0.2); }
+  .log.error { color: #ff8080; border-color: rgba(239,68,68,0.2); }
+  .log.info { color: #93c5fd; border-color: rgba(59,130,246,0.2); }
+
+  /* Section panels */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Transaction table */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td { color: var(--text); }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 600;
+  }
+  .badge.captured, .badge.paid, .badge.processed { background: var(--green-dim); color: var(--green); }
+  .badge.failed { background: var(--red-dim); color: var(--red); }
+  .badge.created, .badge.pending, .badge.authorized { background: var(--yellow-dim); color: var(--yellow); }
+  .badge.refunded { background: var(--blue-dim); color: var(--blue); }
+  .empty-state { text-align: center; padding: 28px; color: var(--muted); font-size: 12px; }
+  .empty-state .icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* Info callout */
+  .callout {
+    padding: 12px 14px; border-radius: 9px; font-size: 12px;
+    line-height: 1.6; margin-bottom: 14px;
+  }
+  .callout.info { background: var(--blue-dim); border: 1px solid rgba(59,130,246,0.2); color: #93c5fd; }
+  .callout.warn { background: var(--yellow-dim); border: 1px solid rgba(245,158,11,0.2); color: var(--yellow); }
+  .callout strong { font-weight: 600; }
+
+  /* Divider */
+  .divider {
+    border: none; border-top: 1px solid var(--border);
+    margin: 6px 0 16px;
+  }
+
+  /* Scrollbar styling */
+  .log::-webkit-scrollbar { width: 4px; }
+  .log::-webkit-scrollbar-track { background: transparent; }
+  .log::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Razorpay Plugin <span class="chip">DEV HARNESS</span></h1>
+    <p>Follow steps 1 &rarr; 2 &rarr; 3. Config is saved to localStorage automatically.</p>
+  </div>
+
+  <!-- Step tabs -->
+  <div class="steps-nav">
+    <button class="step-tab active" id="tab-0" onclick="switchTab(0)">
+      <span class="dot"></span>1. Config
+    </button>
+    <button class="step-tab" id="tab-1" onclick="switchTab(1)">
+      <span class="dot"></span>2. Onboard
+    </button>
+    <button class="step-tab" id="tab-2" onclick="switchTab(2)">
+      <span class="dot"></span>3. Pay &amp; Test
+    </button>
+    <button class="step-tab" id="tab-3" onclick="switchTab(3)">
+      <span class="dot"></span>Transactions
+    </button>
+  </div>
+
+  <!-- SECTION 0: Config -->
+  <div class="section active" id="section-0">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Supabase Config</span>
+        <span class="card-badge required" id="cfg-badge">Required</span>
+      </div>
+
+      <label>Edge Function Base URL <span class="hint">ends in /functions/v1</span></label>
+      <input id="baseUrl" placeholder="https://YOUR_PROJECT.supabase.co/functions/v1" />
+
+      <label>Supabase Anon Key <span class="hint">for onboarding call</span></label>
+      <input id="anonKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+
+      <hr class="divider" />
+      <div class="card-title" style="margin-bottom:10px; font-size:10px;">Bearer JWT <span style="font-weight:400; text-transform:none; color:var(--muted); letter-spacing:0">(must have <code style="font-family: JetBrains Mono; background:var(--bg); padding:1px 5px; border-radius:4px; color:var(--accent)">tenant_id</code> claim)</span></div>
+
+      <!-- Sign-in helper -->
+      <div class="card" style="margin-bottom:12px; background:var(--bg); border-color:var(--border2);">
+        <div class="card-title" style="margin-bottom:10px;">Sign in to get JWT automatically</div>
+        <div class="field-row">
+          <div>
+            <label style="margin-top:0">Email</label>
+            <input id="signInEmail" type="email" placeholder="test@test.com" />
+          </div>
+          <div>
+            <label style="margin-top:0">Password</label>
+            <input id="signInPassword" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+        <button class="btn btn-secondary" style="margin-top:10px;" onclick="doSignIn()">Sign In &amp; Auto-fill JWT &rarr;</button>
+        <div id="signin-log" class="log"></div>
+      </div>
+
+      <div class="callout info">
+        The edge function reads <strong>tenant_id from your JWT</strong>, not from the request body.
+        Sign in above (after adding tenant_id to your user's metadata via SQL), or paste a JWT manually.
+      </div>
+      <textarea id="bearerJwt" rows="3" placeholder="Paste a Supabase JWT with tenant_id claim..."></textarea>
+
+      <button class="btn btn-primary" onclick="saveConfig()">Save Config &amp; Continue &rarr;</button>
+      <div id="cfg-log" class="log"></div>
+    </div>
+  </div>
+
+
+  <!-- SECTION 1: Onboard Tenant -->
+  <div class="section" id="section-1">
+    <div class="callout info">
+      This calls <strong>function-a-onboard-tenant</strong> to register your Razorpay credentials in the plugin DB.
+      Run this once per tenant. Save the returned <code style="font-family:JetBrains Mono;">tenant_id</code>.
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Tenant Credentials</span>
+        <span class="card-badge required">One-time setup</span>
+      </div>
+
+      <label>Tenant Name</label>
+      <input id="tenantName" placeholder="My Store" />
+
+      <div class="field-row">
+        <div>
+          <label>Razorpay Public Key</label>
+          <input id="rpPublicKey" placeholder="rzp_test_XXXXXXXXXXXX" />
+        </div>
+        <div>
+          <label>Mode</label>
+          <select id="rpMode">
+            <option value="test">test</option>
+            <option value="live">live</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Razorpay Secret Key</label>
+      <input id="rpSecretKey" type="password" placeholder="secret key" />
+
+      <label>Webhook Secret</label>
+      <input id="rpWebhookSecret" type="password" placeholder="webhook secret" />
+
+      <label>Auth Proof <span class="hint">host-app authorization token</span></label>
+      <input id="authProof" placeholder="your-internal-auth-token" />
+
+      <label>Phone Number <span class="hint">optional</span></label>
+      <input id="tenantPhone" placeholder="+91 98765 43210" />
+
+      <button class="btn btn-primary" id="onboardBtn" onclick="doOnboard()">Onboard Tenant</button>
+      <div id="onboard-log" class="log"></div>
+      <div id="onboard-result" style="display:none; margin-top:14px;">
+        <div class="callout" style="background:var(--green-dim); border:1px solid rgba(34,197,94,0.2); color:var(--green);">
+          &check; <strong>Tenant onboarded!</strong> Copy the tenant_id and add it to a JWT, then paste the JWT in Config.
+          <br/><br/>
+          <strong>Tenant ID:</strong>
+          <code id="onboard-tenant-id" style="font-family: JetBrains Mono; font-size: 11px; display:block; margin-top:4px; word-break:break-all; user-select:all;"></code>
+        </div>
+        <button class="btn btn-secondary" onclick="switchTab(0)">Go to Config &rarr; add JWT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 2: Pay & Test -->
+  <div class="section" id="section-2">
+
+    <div class="callout warn">
+      <strong>Before paying:</strong> Your JWT (Config tab) must contain a <code style="font-family:JetBrains Mono;">tenant_id</code> claim. The edge function rejects requests without it.
+    </div>
+
+    <!-- Create Order + Checkout -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Test Payment</span>
+        <span class="card-badge required">Step A</span>
+      </div>
+
+      <label>Amount (₹) <span class="hint">min 1 in test mode</span></label>
+      <input id="amount" type="number" min="1" step="0.01" value="1" />
+
+      <label>Customer Phone <span class="hint">required</span></label>
+      <input id="customerPhone" placeholder="+919876543210" value="+919876543210" />
+
+      <label>Customer Name <span class="hint">optional</span></label>
+      <input id="customerName" placeholder="Test User" value="Test User" />
+
+      <label>Receipt ID <span class="hint">optional, auto-generated if blank</span></label>
+      <input id="receipt" placeholder="test-receipt-001" />
+
+      <label>Idempotency Key <span class="hint">optional, prevents duplicate orders</span></label>
+      <input id="idempotencyKey" placeholder="unique-key-for-this-request" />
+
+      <button class="btn btn-primary" id="payBtn" onclick="doPayment()">Create Order &amp; Open Checkout</button>
+      <div id="pay-log" class="log"></div>
+    </div>
+
+    <!-- Manual Verify -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Manual Verify Payment</span>
+        <span class="card-badge optional">Auto-runs on checkout success</span>
+      </div>
+      <label>Razorpay Order ID</label>
+      <input id="v-orderId" placeholder="order_XXXXXXXXXXXXXXXXX" />
+      <label>Razorpay Payment ID</label>
+      <input id="v-paymentId" placeholder="pay_XXXXXXXXXXXXXXXXX" />
+      <label>Razorpay Signature</label>
+      <input id="v-signature" placeholder="hex signature string" />
+      <button class="btn btn-secondary" id="verifyBtn" onclick="doVerify()">Verify Signature</button>
+      <div id="verify-log" class="log"></div>
+    </div>
+
+    <!-- Refund -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Issue Refund</span>
+        <span class="card-badge optional">Optional</span>
+      </div>
+      <label>Internal Payment UUID <span class="hint">from your DB (not Razorpay ID)</span></label>
+      <input id="r-paymentUuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+      <label>Refund Amount (&curren;) <span class="hint">blank = full refund</span></label>
+      <input id="r-amount" type="number" min="0" step="0.01" placeholder="Full refund if blank" />
+      <button class="btn btn-secondary" id="refundBtn" onclick="doRefund()">Issue Refund</button>
+      <div id="refund-log" class="log"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: Transactions -->
+  <div class="section" id="section-3">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Transaction History</span>
+        <span class="card-badge optional" id="tx-count-badge"></span>
+      </div>
+
+      <div class="field-row" style="margin-bottom:4px;">
+        <div>
+          <label>Limit</label>
+          <input id="tx-limit" type="number" value="25" min="1" max="100" />
+        </div>
+        <div>
+          <label>Status Filter</label>
+          <select id="tx-status">
+            <option value="">All</option>
+            <option value="captured">captured</option>
+            <option value="authorized">authorized</option>
+            <option value="failed">failed</option>
+            <option value="refunded">refunded</option>
+            <option value="created">created</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="refreshBtn" onclick="loadTransactions()">Load Transactions</button>
+      <div id="tx-log" class="log" style="margin-bottom:12px;"></div>
+
+      <div style="overflow-x:auto; margin-top:14px;">
+        <table id="txTable" style="display:none;">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Payment ID</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Method</th>
+              <th>When</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+        <div id="txEmpty" class="empty-state">
+          <div class="icon">&#x1F4C2;</div>
+          <div>No transactions loaded yet. Click Load Transactions above.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'rzp_test_config';
+let state = { baseUrl: '', anonKey: '', bearerJwt: '' };
+
+function saveConfig() {
+  const baseUrl = $('baseUrl').value.trim().replace(/\/$/, '');
+  const anonKey = $('anonKey').value.trim();
+  const bearerJwt = $('bearerJwt').value.trim();
+  if (!baseUrl) return logEl('cfg-log', 'Error: Edge Function Base URL is required.', 'error');
+  if (!anonKey) return logEl('cfg-log', 'Error: Supabase Anon Key is required.', 'error');
+  state = { baseUrl, anonKey, bearerJwt };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  logEl('cfg-log', '\u2705 Config saved! Proceed to Step 2 to onboard a tenant.', 'success');
+  markTabDone(0);
+  setTimeout(() => switchTab(1), 700);
+}
+
+async function doSignIn() {
+  const email = $('signInEmail').value.trim();
+  const password = $('signInPassword').value.trim();
+  const anonKey = $('anonKey').value.trim();
+  const baseUrl = $('baseUrl').value.trim().replace(/\/$/, '');
+
+  if (!email || !password) return logEl('signin-log', 'Error: Enter email and password.', 'error');
+  if (!anonKey) return logEl('signin-log', 'Error: Paste your Anon Key in the fields above first.', 'error');
+  if (!baseUrl) return logEl('signin-log', 'Error: Paste your Edge Function Base URL above first.', 'error');
+
+  // Derive the Supabase project URL from the base URL
+  // e.g. https://xyz.supabase.co/functions/v1 → https://xyz.supabase.co
+  const projectUrl = baseUrl.replace(/\/functions\/v1.*$/, '');
+
+  logEl('signin-log', 'Signing in...', 'info');
+  try {
+    const res = await fetch(`${projectUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': anonKey,
+      },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) {
+      throw new Error(data.error_description || data.message || 'Sign-in failed');
+    }
+
+    // Decode payload to show tenant_id claim
+    const payload = JSON.parse(atob(data.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    const hasTenantId = !!payload.user_metadata?.tenant_id;
+
+    $('bearerJwt').value = data.access_token;
+    state.bearerJwt = data.access_token;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, bearerJwt: data.access_token }));
+
+    if (hasTenantId) {
+      logEl('signin-log',
+        `✅ Signed in! JWT auto-filled.\ntenant_id in token: ${payload.user_metadata.tenant_id}\n\nClick "Save Config & Continue" below.`,
+        'success'
+      );
+    } else {
+      logEl('signin-log',
+        `⚠️ Signed in but JWT has NO tenant_id claim.\nRun this SQL in Supabase SQL Editor:\n\nUPDATE auth.users SET raw_user_meta_data = raw_user_meta_data || '{"tenant_id":"YOUR_TENANT_ID"}'::jsonb WHERE email = '${email}';\n\nThen sign in again.`,
+        'error'
+      );
+    }
+  } catch (err) {
+    logEl('signin-log', '✗ ' + err.message, 'error');
+  }
+}
+
+
+function restoreConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (saved.baseUrl) {
+      $('baseUrl').value = saved.baseUrl;
+      $('anonKey').value = saved.anonKey || '';
+      $('bearerJwt').value = saved.bearerJwt || '';
+      state = { ...saved };
+      markTabDone(0);
+    }
+  } catch {}
+}
+
+const $ = (id) => document.getElementById(id);
+
+function logEl(elId, msg, type) {
+  type = type || 'info';
+  const el = $(elId);
+  el.style.display = 'block';
+  el.className = 'log ' + type;
+  el.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
+}
+
+function setLoading(btnId, loading) {
+  const btn = $(btnId);
+  if (!btn) return;
+  btn.disabled = loading;
+  if (loading) btn.dataset.orig = btn.textContent;
+  else btn.textContent = btn.dataset.orig || btn.textContent;
+  if (loading) btn.textContent = 'Please wait...';
+}
+
+function getState() {
+  const s = {
+    baseUrl: ($('baseUrl').value.trim().replace(/\/$/, '')) || state.baseUrl,
+    anonKey: $('anonKey').value.trim() || state.anonKey,
+    bearerJwt: $('bearerJwt').value.trim() || state.bearerJwt,
+  };
+  if (!s.baseUrl) throw new Error('Edge Function Base URL is required (Config tab).');
+  return s;
+}
+
+async function apiCall(url, body, jwt, anonKey) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (jwt) headers['Authorization'] = 'Bearer ' + jwt;
+  if (anonKey) headers['apikey'] = anonKey;
+  const res = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) });
+  let data;
+  try { data = await res.json(); } catch { data = { error: 'Non-JSON response (' + res.status + ')' }; }
+  if (!res.ok || data.error) throw new Error(data.error || 'HTTP ' + res.status);
+  return data;
+}
+
+function loadCheckoutScript() {
+  return new Promise(function(resolve, reject) {
+    if (window.Razorpay) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = resolve;
+    s.onerror = function() { reject(new Error('Failed to load Razorpay Checkout script.')); };
+    document.body.appendChild(s);
+  });
+}
+
+function switchTab(idx) {
+  document.querySelectorAll('.step-tab').forEach(function(t, i) { t.classList.toggle('active', i === idx); });
+  document.querySelectorAll('.section').forEach(function(s, i) { s.classList.toggle('active', i === idx); });
+}
+
+function markTabDone(idx) {
+  const tab = $('tab-' + idx);
+  if (tab) tab.classList.add('done');
+}
+
+async function doOnboard() {
+  setLoading('onboardBtn', true);
+  try {
+    const s = getState();
+    const name = $('tenantName').value.trim();
+    const public_key = $('rpPublicKey').value.trim();
+    const secret_key = $('rpSecretKey').value;
+    const webhook_secret = $('rpWebhookSecret').value;
+    const mode = $('rpMode').value;
+    const auth_proof = $('authProof').value.trim();
+    const phone_number = $('tenantPhone').value.trim() || undefined;
+    if (!name || !public_key || !secret_key || !webhook_secret || !auth_proof)
+      throw new Error('Fill all required fields: Name, Public Key, Secret Key, Webhook Secret, Auth Proof.');
+    logEl('onboard-log', 'Calling function-a-onboard-tenant...', 'info');
+    const data = await apiCall(s.baseUrl + '/function-a-onboard-tenant',
+      { name, public_key, secret_key, webhook_secret, mode, auth_proof, phone_number },
+      null, s.anonKey);
+    logEl('onboard-log', JSON.stringify(data, null, 2), 'success');
+    $('onboard-tenant-id').textContent = data.tenant_id;
+    $('onboard-result').style.display = 'block';
+    markTabDone(1);
+  } catch(err) {
+    logEl('onboard-log', '\u274C ' + err.message, 'error');
+  } finally {
+    setLoading('onboardBtn', false);
+  }
+}
+
+async function doPayment() {
+  setLoading('payBtn', true);
+  try {
+    const s = getState();
+    if (!s.bearerJwt) throw new Error('Bearer JWT missing. Go to Config tab and paste a JWT with tenant_id claim.');
+    const amtRaw = parseFloat($('amount').value || '0');
+    if (!amtRaw || amtRaw <= 0) throw new Error('Enter a valid amount (> 0).');
+    const amount = Math.round(amtRaw * 100);
+    const receipt = $('receipt').value.trim() || ('test-' + Date.now());
+    const idempotency_key = $('idempotencyKey').value.trim() || undefined;
+    const customer_phone = $('customerPhone').value.trim();
+    const customer_name  = $('customerName').value.trim() || 'Test User';
+    if (!customer_phone) throw new Error('Customer Phone is required.');
+    logEl('pay-log', 'Creating order for ₹' + amtRaw + ' (' + amount + ' paise)...', 'info');
+    const orderRes = await apiCall(s.baseUrl + '/function-b-transactions',
+      { action: 'create_order', amount, currency: 'INR', receipt, idempotency_key,
+        customer_phone, customer_name },
+      s.bearerJwt, s.anonKey);
+    logEl('pay-log', '\u2705 Order created:\n' + JSON.stringify(orderRes.order, null, 2), 'success');
+    await loadCheckoutScript();
+    const rzp = new Razorpay({
+      key: orderRes.order.key_id,
+      amount: orderRes.order.amount,
+      currency: orderRes.order.currency || 'INR',
+      order_id: orderRes.order.id,
+      name: 'Razorpay Plugin Test',
+      description: 'Test order - ' + receipt,
+      handler: async function(response) {
+        logEl('pay-log', 'Payment done, verifying...', 'info');
+        $('v-orderId').value = response.razorpay_order_id;
+        $('v-paymentId').value = response.razorpay_payment_id;
+        $('v-signature').value = response.razorpay_signature;
+        try {
+          const verifyRes = await apiCall(s.baseUrl + '/function-b-transactions',
+            { action: 'verify_payment',
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature },
+            s.bearerJwt);
+          logEl('pay-log', '\u2705 Verified!\n' + JSON.stringify(verifyRes, null, 2), 'success');
+          markTabDone(2);
+          setTimeout(function() { switchTab(3); loadTransactions(); }, 600);
+        } catch(verifyErr) {
+          logEl('pay-log', '\u274C Verification failed: ' + verifyErr.message, 'error');
+        }
+      },
+      modal: { ondismiss: function() { logEl('pay-log', 'Checkout closed without completing.', 'error'); } },
+      theme: { color: '#ff8c28' },
+      prefill: { name: 'Test User', email: 'test@example.com', contact: '9999999999' },
+    });
+    rzp.on('payment.failed', function(resp) {
+      logEl('pay-log', '\u274C Payment failed:\n' + JSON.stringify(resp.error, null, 2), 'error');
+    });
+    rzp.open();
+  } catch(err) {
+    logEl('pay-log', '\u274C ' + err.message, 'error');
+  } finally {
+    setLoading('payBtn', false);
+  }
+}
+
+async function doVerify() {
+  setLoading('verifyBtn', true);
+  try {
+    const s = getState();
+    if (!s.bearerJwt) throw new Error('Bearer JWT missing in Config tab.');
+    const orderId = $('v-orderId').value.trim();
+    const paymentId = $('v-paymentId').value.trim();
+    const signature = $('v-signature').value.trim();
+    if (!orderId || !paymentId || !signature) throw new Error('Fill all three verify fields.');
+    logEl('verify-log', 'Verifying...', 'info');
+    const data = await apiCall(s.baseUrl + '/function-b-transactions',
+      { action: 'verify_payment', razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature },
+      s.bearerJwt);
+    logEl('verify-log', '\u2705 Verified:\n' + JSON.stringify(data, null, 2), 'success');
+  } catch(err) {
+    logEl('verify-log', '\u274C ' + err.message, 'error');
+  } finally {
+    setLoading('verifyBtn', false);
+  }
+}
+
+async function doRefund() {
+  setLoading('refundBtn', true);
+  try {
+    const s = getState();
+    if (!s.bearerJwt) throw new Error('Bearer JWT missing in Config tab.');
+    const payment_id = $('r-paymentUuid').value.trim();
+    if (!payment_id) throw new Error('Internal Payment UUID required.');
+    const refundAmtRaw = parseFloat($('r-amount').value || '0');
+    const refund_amount = refundAmtRaw > 0 ? Math.round(refundAmtRaw * 100) : undefined;
+    logEl('refund-log', 'Issuing refund...', 'info');
+    const data = await apiCall(s.baseUrl + '/function-b-transactions',
+      Object.assign({ action: 'issue_refund', payment_id }, refund_amount ? { refund_amount } : {}),
+      s.bearerJwt);
+    logEl('refund-log', '\u2705 Refund issued:\n' + JSON.stringify(data, null, 2), 'success');
+    setTimeout(loadTransactions, 1000);
+  } catch(err) {
+    logEl('refund-log', '\u274C ' + err.message, 'error');
+  } finally {
+    setLoading('refundBtn', false);
+  }
+}
+
+async function loadTransactions() {
+  setLoading('refreshBtn', true);
+  logEl('tx-log', 'Loading...', 'info');
+  try {
+    const s = getState();
+    if (!s.bearerJwt) throw new Error('Bearer JWT missing in Config tab.');
+    const limit = parseInt($('tx-limit').value || '25');
+    const status = $('tx-status').value || undefined;
+    const body = Object.assign({ action: 'list_transactions', limit }, status ? { status } : {});
+    const res = await apiCall(s.baseUrl + '/function-b-transactions', body, s.bearerJwt);
+    const rows = res.transactions || [];
+    const txBody = $('txBody');
+    const txTable = $('txTable');
+    const txEmpty = $('txEmpty');
+    txBody.innerHTML = '';
+    if (!rows.length) {
+      txTable.style.display = 'none';
+      txEmpty.style.display = 'block';
+      txEmpty.innerHTML = '<div class="icon">&#x1F4B8;</div><div>No transactions found.</div>';
+      logEl('tx-log', '0 transactions.', 'info');
+      return;
+    }
+    txTable.style.display = 'table';
+    txEmpty.style.display = 'none';
+    $('tx-count-badge').textContent = rows.length + ' rows';
+    rows.forEach(function(t) {
+      const tr = document.createElement('tr');
+      const amtStr = ((t.amount || 0) / 100).toLocaleString('en-IN', { style: 'currency', currency: t.currency || 'INR' });
+      const when = t.created_at ? new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+      const typeColor = { order: '#a78bfa', payment: '#34d399', refund: '#fb923c', dispute: '#f87171', subscription: '#60a5fa' }[t.record_type] || '#9ca3af';
+      tr.innerHTML = '<td><span style="background:' + typeColor + '20;color:' + typeColor + ';border:1px solid ' + typeColor + '40;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600">' + (t.record_type || '-') + '</span></td>' +
+        '<td style="font-family:monospace;font-size:10.5px;color:var(--muted)">' + (t.razorpay_payment_id || '-') + '</td>' +
+        '<td style="font-weight:600">' + amtStr + '</td>' +
+        '<td><span class="badge ' + (t.status || '') + '">' + (t.status || '-') + '</span></td>' +
+        '<td>' + (t.method || '-') + '</td>' +
+        '<td style="color:var(--muted)">' + when + '</td>';
+      txBody.appendChild(tr);
+    });
+    logEl('tx-log', '\u2705 ' + rows.length + ' transaction(s) loaded.', 'success');
+  } catch(err) {
+    logEl('tx-log', '\u274C ' + err.message, 'error');
+    $('txTable').style.display = 'none';
+    $('txEmpty').style.display = 'block';
+    $('txEmpty').innerHTML = '<div class="icon">&#x26A0;</div><div>' + err.message + '</div>';
+  } finally {
+    setLoading('refreshBtn', false);
+    if ($('refreshBtn')) $('refreshBtn').textContent = 'Load Transactions';
+  }
+}
+
+restoreConfig();
+</script>
+</body>
+</html>

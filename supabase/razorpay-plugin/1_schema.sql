@@ -67,8 +67,23 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".accounts (
   mode                    text        NOT NULL CHECK (mode IN ('test', 'live')),
   status                  text        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
   created_at              timestamptz NOT NULL DEFAULT now(),
-  updated_at              timestamptz NOT NULL DEFAULT now()
+  updated_at              timestamptz NOT NULL DEFAULT now(),
+  -- BUG-3 FIX: Prevents duplicate account rows on re-onboarding with the same public_key.
+  -- ON CONFLICT in save_or_update_account now uses this constraint, not the useless (id) conflict.
+  CONSTRAINT uq_accounts_tenant_public_key UNIQUE (tenant_id, public_key)
 );
+
+-- Idempotent migration for existing deployments (safe to re-run)
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'uq_accounts_tenant_public_key'
+       AND conrelid = '"00_Razorpay".accounts'::regclass
+  ) THEN
+    ALTER TABLE "00_Razorpay".accounts
+      ADD CONSTRAINT uq_accounts_tenant_public_key UNIQUE (tenant_id, public_key);
+  END IF;
+END $$;
 
 CREATE TRIGGER trg_accounts_updated_at
   BEFORE UPDATE ON "00_Razorpay".accounts
@@ -95,8 +110,13 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".orders (
   tenant_id                     uuid        NOT NULL REFERENCES "00_Razorpay".tenants(id),
   razorpay_order_id             text        NOT NULL UNIQUE,
   idempotency_key               text        NOT NULL UNIQUE,
-  -- Encrypted before write; decrypted only inside helper functions.
+  -- Encrypted before write (pgsodium secretbox, random nonce prepended); decrypted only inside helper functions.
   customer_phone_encrypted      bytea       NOT NULL,
+  -- HMAC-SHA256 of plaintext phone (Option A encryption architecture).
+  -- Deterministic: same phone → same HMAC. Safe for WHERE equality queries,
+  -- indexes, duplicate-check, and erasure. Uses a separate Vault key from secretbox.
+  -- Vault key name: razorpay_phone_hmac_key
+  customer_phone_hmac           bytea,
   -- Encrypted before write; used as supporting signal in duplicate-check only.
   session_device_id_encrypted   bytea,
   -- Amount in paise (smallest INR unit). Must be positive.
@@ -108,6 +128,10 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".orders (
   created_at                    timestamptz NOT NULL DEFAULT now(),
   updated_at                    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Idempotent migration for existing deployments
+ALTER TABLE "00_Razorpay".orders
+  ADD COLUMN IF NOT EXISTS customer_phone_hmac bytea;
 
 CREATE TRIGGER trg_orders_updated_at
   BEFORE UPDATE ON "00_Razorpay".orders
@@ -125,8 +149,10 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".subscriptions (
   tenant_id                     uuid        NOT NULL REFERENCES "00_Razorpay".tenants(id),
   razorpay_subscription_id      text        NOT NULL UNIQUE,
   razorpay_plan_id              text        NOT NULL,
-  -- Encrypted before write; decrypted only inside helper functions.
+  -- Encrypted before write (pgsodium secretbox, random nonce prepended); decrypted only inside helper functions.
   customer_phone_encrypted      bytea       NOT NULL,
+  -- HMAC-SHA256 of plaintext phone — same Option A pattern as orders.customer_phone_hmac.
+  customer_phone_hmac           bytea,
   status                        text        NOT NULL CHECK (status IN (
                                               'created', 'authenticated', 'active',
                                               'paused', 'halted', 'cancelled',
@@ -138,6 +164,10 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".subscriptions (
   created_at                    timestamptz NOT NULL DEFAULT now(),
   updated_at                    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Idempotent migration for existing deployments
+ALTER TABLE "00_Razorpay".subscriptions
+  ADD COLUMN IF NOT EXISTS customer_phone_hmac bytea;
 
 CREATE TRIGGER trg_subscriptions_updated_at
   BEFORE UPDATE ON "00_Razorpay".subscriptions
@@ -169,12 +199,9 @@ CREATE TABLE IF NOT EXISTS "00_Razorpay".payments (
   error_message         text,
   created_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now(),
-  -- Exactly one of order_id / subscription_id must be non-null.
-  CONSTRAINT chk_payments_exactly_one_parent
-    CHECK (
-      (order_id IS NOT NULL AND subscription_id IS NULL) OR
-      (order_id IS NULL AND subscription_id IS NOT NULL)
-    )
+  -- At most one of order_id / subscription_id can be non-null (both null = unlinked/orphan payment).
+  CONSTRAINT chk_payments_one_or_no_parent
+    CHECK (NOT (order_id IS NOT NULL AND subscription_id IS NOT NULL))
 );
 
 CREATE TRIGGER trg_payments_updated_at
@@ -314,6 +341,14 @@ CREATE INDEX IF NOT EXISTS idx_disputes_status         ON "00_Razorpay".disputes
 -- subscriptions
 CREATE INDEX IF NOT EXISTS idx_subscriptions_tenant_id ON "00_Razorpay".subscriptions (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_subscriptions_status    ON "00_Razorpay".subscriptions (status);
+
+-- Phone HMAC indexes (Option A) — fast equality for duplicate-check, erasure, anonymization
+CREATE INDEX IF NOT EXISTS idx_orders_phone_hmac
+  ON "00_Razorpay".orders (tenant_id, customer_phone_hmac)
+  WHERE customer_phone_hmac IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_subscriptions_phone_hmac
+  ON "00_Razorpay".subscriptions (tenant_id, customer_phone_hmac)
+  WHERE customer_phone_hmac IS NOT NULL;
 
 -- webhook_log
 -- razorpay_event_id already has a unique index from the UNIQUE constraint.
@@ -561,15 +596,26 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
-  v_key bytea;
+  v_key   bytea;
+  v_nonce bytea;
 BEGIN
-  -- TODO (host-app integration): fetch the encryption key from Vault.
-  -- Example using pgsodium:
-  --   v_key := vault.decrypted_secret('razorpay_phone_encryption_key')::bytea;
-  --   RETURN pgsodium.crypto_secretbox(p_plaintext::bytea, pgsodium.crypto_secretbox_noncegen(), v_key);
-  --
-  -- Stub: base64-encode as placeholder until key is wired.
-  RETURN convert_to(p_plaintext, 'UTF8');
+  -- BUG-1 + BUG-5 FIX: Real pgsodium secretbox encryption.
+  -- NULL guard: cancel_subscription and webhook flows pass NULL phone.
+  IF p_plaintext IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- Fetch secretbox key from Vault.
+  -- PREREQUISITE: create this key in Vault before running any tenant onboarding.
+  --   INSERT INTO vault.secrets (name, secret) VALUES ('razorpay_phone_encryption_key', gen_random_bytes(32)::text);
+  v_key := vault.decrypted_secret('razorpay_phone_encryption_key')::bytea;
+
+  -- Generate a fresh random nonce for each call (non-deterministic per-write).
+  v_nonce := pgsodium.crypto_secretbox_noncegen();
+
+  -- Format stored: [24-byte nonce] || [secretbox ciphertext]
+  -- The nonce is needed for decryption and is safe to store alongside the ciphertext.
+  RETURN v_nonce || pgsodium.crypto_secretbox(p_plaintext::bytea, v_nonce, v_key);
 END;
 $$;
 
@@ -580,15 +626,59 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
+  v_key   bytea;
+  v_nonce bytea;
+  v_ct    bytea;
+BEGIN
+  IF p_ciphertext IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  v_key := vault.decrypted_secret('razorpay_phone_encryption_key')::bytea;
+
+  -- Extract the prepended 24-byte nonce, then the actual ciphertext.
+  v_nonce := substring(p_ciphertext FROM 1 FOR 24);
+  v_ct    := substring(p_ciphertext FROM 25);
+
+  RETURN convert_from(
+    pgsodium.crypto_secretbox_open(v_ct, v_nonce, v_key),
+    'UTF8'
+  );
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- hmac_phone — deterministic HMAC of phone number for equality-safe lookups.
+-- ---------------------------------------------------------------------------
+-- Option A design: secretbox (encrypt_phone) for privacy, HMAC (hmac_phone)
+-- for deterministic equality. Uses a SEPARATE Vault key so a key compromise
+-- of one does not affect the other.
+--
+-- Used by: check_duplicate_attempt, erase_customer_data, anonymize_stale_customer_data
+-- NEVER used to reconstruct the plaintext — use decrypt_phone for that.
+--
+-- PREREQUISITE: create this key in Vault before running any tenant onboarding:
+--   INSERT INTO vault.secrets (name, secret) VALUES ('razorpay_phone_hmac_key', gen_random_bytes(32)::text);
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION "00_Razorpay".hmac_phone(p_plaintext text)
+RETURNS bytea
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = "00_Razorpay", pg_temp
+AS $$
+DECLARE
   v_key bytea;
 BEGIN
-  -- TODO (host-app integration): fetch the encryption key from Vault.
-  -- Example using pgsodium:
-  --   v_key := vault.decrypted_secret('razorpay_phone_encryption_key')::bytea;
-  --   RETURN convert_from(pgsodium.crypto_secretbox_open(p_ciphertext, <nonce>, v_key), 'UTF8');
-  --
-  -- Stub: reverse the placeholder encoding.
-  RETURN convert_from(p_ciphertext, 'UTF8');
+  IF p_plaintext IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- Fetch the HMAC key from Vault (separate from the secretbox key).
+  v_key := vault.decrypted_secret('razorpay_phone_hmac_key')::bytea;
+
+  -- pgsodium.crypto_auth = HMAC-SHA512256 (32 bytes, deterministic).
+  -- Same plaintext + same key = same output every call.
+  RETURN pgsodium.crypto_auth(p_plaintext::bytea, v_key);
 END;
 $$;
 

@@ -1,4 +1,6 @@
-// @ts-nocheck
+// TypeScript enabled — @ts-nocheck removed (NEW-4 fix).
+// Supabase query response is cast via 'tenants as TenantWithAccount[]' (line ~174)
+// which is necessary because the .select() with nested .eq() loses the exact inferred type.
 // =============================================================================
 // sync-transaction-history.ts
 // Razorpay Plugin — Transaction History Sync Edge Function
@@ -94,6 +96,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ error: "Server configuration error" }, 500);
   }
 
+  // -------------------------------------------------------------------------
+  // BUG-4 FIX: Bearer token authentication for the sync endpoint.
+  // This endpoint uses SERVICE_ROLE_KEY and can trigger syncs for all tenants.
+  // Without auth, any caller who knows the URL can abuse it.
+  //
+  // Required env var: SYNC_JOB_SECRET (generate with: openssl rand -hex 32)
+  // Set it in Supabase Edge Function secrets AND in your scheduler's
+  // Authorization header: "Bearer <SYNC_JOB_SECRET>"
+  // -------------------------------------------------------------------------
+  const syncJobSecret = Deno.env.get("SYNC_JOB_SECRET");
+  if (!syncJobSecret) {
+    console.error("sync-transaction-history: SYNC_JOB_SECRET is not set — refusing all requests");
+    return jsonResponse({ error: "Server configuration error" }, 500);
+  }
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const providedToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+
+  // Constant-time comparison to prevent timing-based token leakage.
+  const encoder = new TextEncoder();
+  const expected = encoder.encode(syncJobSecret);
+  const provided = encoder.encode(providedToken.padEnd(syncJobSecret.length, "\0").slice(0, syncJobSecret.length));
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ provided[i];
+  const tokenValid = diff === 0 && providedToken.length === syncJobSecret.length;
+
+  if (!tokenValid) {
+    console.warn("sync-transaction-history: unauthorized request — invalid or missing Bearer token");
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+
   const supabase = createClient(supabaseUrl, supabaseServiceKey, {
     auth: { persistSession: false },
   });
@@ -114,12 +147,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // ---------------------------------------------------------------------------
   // We read directly from supabase (service role bypasses RLS)
   const tenantsQuery = supabase
-    .from("00_Razorpay.tenants")
+    .schema("00_Razorpay")
+    .from("tenants")
     .select(`
       id,
       last_sync,
       consecutive_sync_failures,
-      accounts:00_Razorpay.accounts(public_key, secret_key_vault_id, mode, status)
+      accounts(public_key, secret_key_vault_id, mode, status)
     `)
     .eq("accounts.status", "active");
 
@@ -167,9 +201,8 @@ async function syncTenant(
   // Fetch the Razorpay secret key from Vault
   let secretKey: string;
   try {
-    const { data, error } = await supabase.rpc(
-      "00_Razorpay.get_secret", { p_vault_id: account.secret_key_vault_id }
-    );
+    const { data, error } = await supabase
+      .schema("00_Razorpay").rpc("get_secret", { p_vault_id: account.secret_key_vault_id });
     if (error || !data) throw new Error(error?.message ?? "empty secret");
     secretKey = data as string;
   } catch (err) {
@@ -268,13 +301,12 @@ async function syncTenant(
   // ---------------------------------------------------------------------------
   const newCursor = new Date(toTimestamp * 1000).toISOString();
 
-  const { data: syncResult, error: syncError } = await supabase.rpc(
-    "00_Razorpay.sync_transaction_history", {
+  const { data: syncResult, error: syncError } = await supabase
+    .schema("00_Razorpay").rpc("sync_transaction_history", {
       p_tenant_id:          tenantId,
       p_razorpay_records:   allRecords,
       p_new_cursor:         newCursor,
-    }
-  );
+    });
 
   if (syncError) {
     console.error("sync-transaction-history: RPC sync failed", {
@@ -306,7 +338,8 @@ async function syncTenant(
 
   // Reset consecutive failure counter on success
   await supabase
-    .from("00_Razorpay.tenants")
+    .schema("00_Razorpay")
+    .from("tenants")
     .update({ consecutive_sync_failures: 0 })
     .eq("id", tenantId);
 
@@ -342,7 +375,8 @@ async function recordSyncFailure(
   const newCount = currentFailureCount + 1;
 
   await supabase
-    .from("00_Razorpay.tenants")
+    .schema("00_Razorpay")
+    .from("tenants")
     .update({ consecutive_sync_failures: newCount })
     .eq("id", tenantId);
 

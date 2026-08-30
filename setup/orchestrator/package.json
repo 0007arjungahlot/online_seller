@@ -1,0 +1,44 @@
+{
+  "name": "@platform/orchestrator",
+  "version": "0.1.0",
+  "description": "Core orchestrator host: session engine, tenant switcher, plugin registry, router, slots, event bus, error containment.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "react-router-dom": "^6.0.0",
+    "@supabase/supabase-js": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-router-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.2.0",
+    "react-router-dom": "^6.26.0",
+    "tsup": "^8.2.4",
+    "typescript": "^5.5.4"
+  }
+}

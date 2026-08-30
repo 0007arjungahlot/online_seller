@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@source "../**/*.{ts,tsx}";
+@import "./tokens.css";
+
+/*
+  If the downloaded theme is NOT Tailwind-based (plain CSS,
+  styled-components, CSS modules, etc.), don't force it through here —
+  the output contract is still "one self-contained dist/theme.css",
+  just get there however fits the source (e.g. a separate build step that
+  concatenates/minifies into the same dist/theme.css target).
+*/

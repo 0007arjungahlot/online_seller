@@ -1,4 +1,6 @@
-// @ts-nocheck
+// TypeScript enabled — @ts-nocheck removed (NEW-4 fix).
+// Deno globals (Deno.serve, Deno.env) are typed via "lib": ["deno.window"] in deno.json.
+// All payload casts use 'as Record<string, unknown>' which is correct for untyped webhook JSON.
 // =============================================================================
 // webhook-listener.ts
 // Razorpay Plugin — Webhook Listener Edge Function
@@ -95,9 +97,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   let tenantId: string | null = null;
 
   try {
-    const { data: accountData, error: accountError } = await supabase.rpc(
-      "00_Razorpay.get_account_by_public_key", { p_public_key: accountPublicKey }
-    );
+    const { data: accountData, error: accountError } = await supabase
+      .schema("00_Razorpay").rpc("get_account_by_public_key", { p_public_key: accountPublicKey });
     if (accountError || !accountData) {
       console.warn("webhook-listener: unknown account_id", { account_id: accountPublicKey });
       recordSignatureFailure(accountPublicKey, req);
@@ -120,9 +121,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // -------------------------------------------------------------------------
   let webhookSecret: string;
   try {
-    const { data: secretData, error: secretError } = await supabase.rpc(
-      "00_Razorpay.get_secret", { p_vault_id: webhookSecretVaultId }
-    );
+    const { data: secretData, error: secretError } = await supabase
+      .schema("00_Razorpay").rpc("get_secret", { p_vault_id: webhookSecretVaultId });
     if (secretError || !secretData) {
       console.error("webhook-listener: failed to retrieve webhook secret from Vault", secretError);
       return new Response("Internal Server Error", { status: 500 });
@@ -197,9 +197,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // -------------------------------------------------------------------------
   // Step 6: Idempotency check (defense-in-depth; real backstop = UNIQUE constraint)
   // -------------------------------------------------------------------------
-  const { data: alreadyRecorded, error: dupCheckError } = await supabase.rpc(
-    "00_Razorpay.has_webhook_event_been_recorded", { p_event_id: eventId }
-  );
+  const { data: alreadyRecorded, error: dupCheckError } = await supabase
+    .schema("00_Razorpay").rpc("has_webhook_event_been_recorded", { p_event_id: eventId });
   if (dupCheckError) {
     console.error("webhook-listener: duplicate check failed", dupCheckError);
     // Don't fail the response — the UNIQUE constraint will catch a real duplicate.
@@ -212,7 +211,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // -------------------------------------------------------------------------
   // Step 7: Log the webhook event
   // -------------------------------------------------------------------------
-  const { error: logError } = await supabase.rpc("00_Razorpay.log_webhook_event", {
+  const { error: logError } = await supabase.schema("00_Razorpay").rpc("log_webhook_event", {
     p_tenant_id:         tenantId,
     p_razorpay_event_id: eventId,
     p_event_type:        eventType,
@@ -257,13 +256,39 @@ async function routeWebhookEvent(
     if (eventType.startsWith("payment.")) {
       const payment = ((event.payload as Record<string, unknown>)?.payment as Record<string, unknown>)?.entity as Record<string, unknown>;
       if (payment) {
-        await supabase.rpc("00_Razorpay.record_transaction", {
+        // BUG-8 FIX: payment.order_id and payment.subscription_id from Razorpay
+        // are strings like "order_ABC" / "sub_ABC", not internal UUIDs.
+        // The record_transaction RPC casts them to uuid, so resolve first.
+        let dbOrderId: string | null = null;
+        let dbSubscriptionId: string | null = null;
+
+        if (payment.order_id) {
+          const { data: orderRow } = await supabase
+            .schema("00_Razorpay").from("orders")
+            .select("id")
+            .eq("razorpay_order_id", payment.order_id as string)
+            .eq("tenant_id", tenantId)
+            .maybeSingle();
+          dbOrderId = orderRow?.id ?? null;
+        }
+
+        if (payment.subscription_id) {
+          const { data: subRow } = await supabase
+            .schema("00_Razorpay").from("subscriptions")
+            .select("id")
+            .eq("razorpay_subscription_id", payment.subscription_id as string)
+            .eq("tenant_id", tenantId)
+            .maybeSingle();
+          dbSubscriptionId = subRow?.id ?? null;
+        }
+
+        await supabase.schema("00_Razorpay").rpc("record_transaction", {
           p_tenant_id:   tenantId,
           p_record_type: "payment",
           p_payload: {
             razorpay_payment_id: payment.id,
-            order_id:            payment.order_id ?? null,
-            subscription_id:     payment.subscription_id ?? null,
+            order_id:            dbOrderId,           // internal UUID (resolved above)
+            subscription_id:     dbSubscriptionId,   // internal UUID (resolved above)
             amount:              String(payment.amount ?? 0),
             currency:            payment.currency ?? "INR",
             status:              payment.status ?? "failed",
@@ -285,11 +310,32 @@ async function routeWebhookEvent(
     if (eventType.startsWith("refund.")) {
       const refund = ((event.payload as Record<string, unknown>)?.refund as Record<string, unknown>)?.entity as Record<string, unknown>;
       if (refund) {
-        await supabase.rpc("00_Razorpay.record_transaction", {
+        // BUG-2 FIX: refund.payment_id from Razorpay is a string like "pay_ABC123".
+        // The record_transaction RPC for refunds casts payment_id to uuid, so we must
+        // resolve the internal UUID first by looking up payments by razorpay_payment_id.
+        const { data: paymentRow, error: payLookupErr } = await supabase
+          .schema("00_Razorpay")
+          .from("payments")
+          .select("id")
+          .eq("razorpay_payment_id", refund.payment_id as string)
+          .eq("tenant_id", tenantId)
+          .maybeSingle();
+
+        if (payLookupErr || !paymentRow?.id) {
+          console.error("webhook-listener: cannot resolve payment UUID for refund", {
+            razorpay_payment_id: refund.payment_id,
+            tenant_id: tenantId,
+            error: payLookupErr?.message,
+          });
+          // Don't crash the whole webhook — log and return OK so Razorpay doesn't retry.
+          return;
+        }
+
+        await supabase.schema("00_Razorpay").rpc("record_transaction", {
           p_tenant_id:   tenantId,
           p_record_type: "refund",
           p_payload: {
-            payment_id:         refund.payment_id,   // internal UUID may need resolution
+            payment_id:         paymentRow.id,  // internal UUID (resolved above)
             razorpay_refund_id: refund.id,
             idempotency_key:    `webhook_${event.id as string}`,
             amount:             String(refund.amount ?? 0),
@@ -307,11 +353,30 @@ async function routeWebhookEvent(
     if (eventType.startsWith("dispute.")) {
       const dispute = ((event.payload as Record<string, unknown>)?.dispute as Record<string, unknown>)?.entity as Record<string, unknown>;
       if (dispute) {
-        const { error: dispErr } = await supabase.rpc("00_Razorpay.record_transaction", {
+        // BUG-7 FIX: dispute.payment_id from Razorpay is "pay_ABC123", not a UUID.
+        // Resolve to internal UUID before calling the RPC (same fix as BUG-2 for refunds).
+        const { data: paymentRow, error: payLookupErr } = await supabase
+          .schema("00_Razorpay")
+          .from("payments")
+          .select("id")
+          .eq("razorpay_payment_id", dispute.payment_id as string)
+          .eq("tenant_id", tenantId)
+          .maybeSingle();
+
+        if (payLookupErr || !paymentRow?.id) {
+          console.error("webhook-listener: cannot resolve payment UUID for dispute", {
+            razorpay_payment_id: dispute.payment_id,
+            tenant_id: tenantId,
+            error: payLookupErr?.message,
+          });
+          return;
+        }
+
+        const { error: dispErr } = await supabase.schema("00_Razorpay").rpc("record_transaction", {
           p_tenant_id:   tenantId,
           p_record_type: "dispute",
           p_payload: {
-            payment_id:           dispute.payment_id,
+            payment_id:           paymentRow.id,  // internal UUID (resolved above)
             razorpay_dispute_id:  dispute.id,
             amount:               String(dispute.amount ?? 0),
             reason:               dispute.reason ?? null,
@@ -324,13 +389,12 @@ async function routeWebhookEvent(
 
         if (!dispErr && eventType === "dispute.created") {
           // ALERT: new dispute created — disputes carry response deadlines.
-          // This is an immediate alert-worthy signal (§2 / §8).
           console.error("ALERT", JSON.stringify({
             alert_type:         "new_dispute_created",
             severity:           "high",
             tenant_id:          tenantId,
             razorpay_dispute_id: dispute.id,
-            payment_id:         dispute.payment_id,
+            payment_id:         paymentRow.id,
             amount:             dispute.amount,
             reason:             dispute.reason,
             message:            "A new payment dispute has been created. Card network response deadline applies — investigate immediately.",
@@ -346,7 +410,7 @@ async function routeWebhookEvent(
     if (eventType.startsWith("subscription.")) {
       const subscription = ((event.payload as Record<string, unknown>)?.subscription as Record<string, unknown>)?.entity as Record<string, unknown>;
       if (subscription) {
-        await supabase.rpc("00_Razorpay.record_transaction", {
+        await supabase.schema("00_Razorpay").rpc("record_transaction", {
           p_tenant_id:   tenantId,
           p_record_type: "subscription",
           p_payload: {
@@ -369,7 +433,7 @@ async function routeWebhookEvent(
     if (eventType.startsWith("order.")) {
       const order = ((event.payload as Record<string, unknown>)?.order as Record<string, unknown>)?.entity as Record<string, unknown>;
       if (order) {
-        await supabase.rpc("00_Razorpay.record_transaction", {
+        await supabase.schema("00_Razorpay").rpc("record_transaction", {
           p_tenant_id:   tenantId,
           p_record_type: "order",
           p_payload: {

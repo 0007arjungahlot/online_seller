@@ -60,8 +60,23 @@ AS $$
 DECLARE
   v_vault_id uuid;
 BEGIN
-  -- Insert into Supabase Vault (pgsodium-backed).
+  -- Upsert: if a secret with this name already exists, update it in-place
+  -- and return the same UUID pointer. This makes re-onboarding with the same
+  -- public key safe and idempotent (no duplicate key errors).
+  SELECT id
+    INTO v_vault_id
+    FROM vault.secrets
+   WHERE name = p_name
+   LIMIT 1;
+
+  IF v_vault_id IS NOT NULL THEN
+    PERFORM vault.update_secret(v_vault_id, p_secret_value);
+    RETURN v_vault_id;
+  END IF;
+
+  -- Secret does not exist — create it fresh.
   -- vault.create_secret returns the UUID pointer for the stored secret.
+  -- The actual secret value NEVER appears in any table outside of Vault itself.
   v_vault_id := vault.create_secret(p_secret_value, p_name);
   RETURN v_vault_id;
 EXCEPTION
@@ -69,6 +84,7 @@ EXCEPTION
     RAISE EXCEPTION 'store_secret: failed to store secret "%" in Vault: %', p_name, SQLERRM;
 END;
 $$;
+
 
 -- ---------------------------------------------------------------------------
 -- update_secret — rotates an existing Vault secret in-place.
@@ -150,7 +166,7 @@ BEGIN
     p_tenant_id, p_public_key, p_secret_key_vault_id,
     p_webhook_secret_vault_id, p_mode, p_status
   )
-  ON CONFLICT (id) DO UPDATE
+  ON CONFLICT (tenant_id, public_key) DO UPDATE
     SET public_key              = EXCLUDED.public_key,
         secret_key_vault_id     = COALESCE(EXCLUDED.secret_key_vault_id, accounts.secret_key_vault_id),
         webhook_secret_vault_id = COALESCE(EXCLUDED.webhook_secret_vault_id, accounts.webhook_secret_vault_id),
@@ -177,6 +193,7 @@ BEGIN
   SELECT * INTO v_result
     FROM "00_Razorpay".accounts
    WHERE public_key = p_public_key
+   ORDER BY created_at DESC   -- NEW-5 FIX: deterministic result if duplicates ever exist
    LIMIT 1;
 
   IF NOT FOUND THEN
@@ -203,6 +220,7 @@ BEGIN
     FROM "00_Razorpay".accounts
    WHERE tenant_id = p_tenant_id
      AND status = 'active'
+   ORDER BY created_at DESC   -- NEW-5 FIX: deterministic result if duplicates ever exist
    LIMIT 1;
 
   IF NOT FOUND THEN
@@ -220,7 +238,7 @@ CREATE OR REPLACE FUNCTION "00_Razorpay".save_or_update_order(
   p_tenant_id               uuid,
   p_razorpay_order_id       text,
   p_idempotency_key         text,
-  p_customer_phone          text,    -- plaintext; encrypted inside this function
+  p_customer_phone          text,    -- plaintext; encrypted + HMACed inside this function
   p_session_device_id       text,    -- plaintext; encrypted inside this function
   p_amount                  bigint,
   p_receipt                 text,
@@ -233,12 +251,15 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
-  v_result "00_Razorpay".orders;
-  v_phone_enc bytea;
+  v_result      "00_Razorpay".orders;
+  v_phone_enc   bytea;
+  v_phone_hmac  bytea;
   v_session_enc bytea;
 BEGIN
-  -- Encrypt PII before write. Raw values never stored.
+  -- Encrypt PII before write. Raw values never stored in any column.
   v_phone_enc   := "00_Razorpay".encrypt_phone(p_customer_phone);
+  -- Option A: also compute deterministic HMAC for equality queries.
+  v_phone_hmac  := "00_Razorpay".hmac_phone(p_customer_phone);
   v_session_enc := CASE
     WHEN p_session_device_id IS NOT NULL
     THEN "00_Razorpay".encrypt_phone(p_session_device_id)
@@ -251,12 +272,12 @@ BEGIN
 
   INSERT INTO "00_Razorpay".orders (
     tenant_id, razorpay_order_id, idempotency_key,
-    customer_phone_encrypted, session_device_id_encrypted,
+    customer_phone_encrypted, customer_phone_hmac, session_device_id_encrypted,
     amount, currency, receipt, status, notes
   )
   VALUES (
     p_tenant_id, p_razorpay_order_id, p_idempotency_key,
-    v_phone_enc, v_session_enc,
+    v_phone_enc, v_phone_hmac, v_session_enc,
     p_amount, 'INR', p_receipt, p_status, p_notes
   )
   ON CONFLICT (razorpay_order_id) DO UPDATE
@@ -293,10 +314,9 @@ AS $$
 DECLARE
   v_result "00_Razorpay".payments;
 BEGIN
-  -- Exactly one parent must be provided
-  IF (p_order_id IS NOT NULL AND p_subscription_id IS NOT NULL) OR
-     (p_order_id IS NULL AND p_subscription_id IS NULL) THEN
-    RAISE EXCEPTION 'save_or_update_payment: exactly one of p_order_id or p_subscription_id must be provided';
+  -- Both non-null is invalid; both null is allowed (unlinked/orphan payment)
+  IF p_order_id IS NOT NULL AND p_subscription_id IS NOT NULL THEN
+    RAISE EXCEPTION 'save_or_update_payment: only one of p_order_id or p_subscription_id can be provided';
   END IF;
 
   INSERT INTO "00_Razorpay".payments (
@@ -309,6 +329,7 @@ BEGIN
   )
   ON CONFLICT (razorpay_payment_id) DO UPDATE
     SET status        = EXCLUDED.status,
+        order_id      = COALESCE(EXCLUDED.order_id, payments.order_id),
         captured      = EXCLUDED.captured,
         fee           = COALESCE(EXCLUDED.fee, payments.fee),
         tax           = COALESCE(EXCLUDED.tax, payments.tax),
@@ -397,7 +418,7 @@ CREATE OR REPLACE FUNCTION "00_Razorpay".save_or_update_subscription(
   p_tenant_id                 uuid,
   p_razorpay_subscription_id  text,
   p_razorpay_plan_id          text,
-  p_customer_phone            text,   -- plaintext; encrypted inside this function
+  p_customer_phone            text,   -- plaintext; encrypted + HMACed inside this function
   p_status                    text,
   p_current_cycle             int     DEFAULT NULL,
   p_total_cycles              int     DEFAULT NULL,
@@ -409,18 +430,22 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
-  v_result "00_Razorpay".subscriptions;
-  v_phone_enc bytea;
+  v_result     "00_Razorpay".subscriptions;
+  v_phone_enc  bytea;
+  v_phone_hmac bytea;
 BEGIN
-  v_phone_enc := "00_Razorpay".encrypt_phone(p_customer_phone);
+  -- BUG-5 FIX + Option A: NULL guard + compute both encrypted and HMAC.
+  -- cancel_subscription and subscription webhooks pass NULL phone intentionally.
+  v_phone_enc  := "00_Razorpay".encrypt_phone(p_customer_phone);   -- returns NULL when input is NULL
+  v_phone_hmac := "00_Razorpay".hmac_phone(p_customer_phone);      -- returns NULL when input is NULL
 
   INSERT INTO "00_Razorpay".subscriptions (
     tenant_id, razorpay_subscription_id, razorpay_plan_id,
-    customer_phone_encrypted, status, current_cycle, total_cycles, notes
+    customer_phone_encrypted, customer_phone_hmac, status, current_cycle, total_cycles, notes
   )
   VALUES (
     p_tenant_id, p_razorpay_subscription_id, p_razorpay_plan_id,
-    v_phone_enc, p_status, p_current_cycle, p_total_cycles, p_notes
+    v_phone_enc, v_phone_hmac, p_status, p_current_cycle, p_total_cycles, p_notes
   )
   ON CONFLICT (razorpay_subscription_id) DO UPDATE
     SET status        = EXCLUDED.status,
@@ -643,6 +668,9 @@ DECLARE
   v_existing_refund_sum bigint;
   v_new_refund_amount   bigint;
   v_payment_id          uuid;
+
+  -- Duplicate order detection (atomic belt #2 inside record_transaction)
+  v_dup_exists          boolean := false;
 BEGIN
   IF p_record_type NOT IN ('order', 'payment', 'refund', 'dispute', 'subscription') THEN
     RAISE EXCEPTION 'record_transaction: unknown p_record_type: %', p_record_type;
@@ -652,6 +680,38 @@ BEGIN
   CASE p_record_type
 
   WHEN 'order' THEN
+    -- -----------------------------------------------------------------------
+    -- Atomic duplicate guard (belt #2 — the authoritative check).
+    -- -----------------------------------------------------------------------
+    -- check_duplicate_attempt (called by the edge function before Razorpay)
+    -- is belt #1: fast UX feedback. It is NOT atomic because it runs in a
+    -- separate RPC call (separate transaction) from the INSERT below, so two
+    -- concurrent requests can both pass belt #1 simultaneously.
+    --
+    -- This SELECT FOR UPDATE acquires row locks on any matching recent orders
+    -- for the same (tenant, phone HMAC, amount). The INSERT below then either:
+    --   a) Succeeds if no locked row exists — new order, proceed.
+    --   b) Conflicts on UNIQUE (idempotency_key) if an exact retry arrives.
+    --   c) Raises an exception if a duplicate is detected after locking.
+    --
+    -- The FOR UPDATE ensures concurrent duplicate requests are SERIALIZED:
+    -- request B waits for request A's transaction to commit before it can
+    -- acquire the lock and re-evaluate the EXISTS query with fresh data.
+    -- -----------------------------------------------------------------------
+    SELECT EXISTS (
+      SELECT 1 FROM "00_Razorpay".orders
+       WHERE tenant_id           = p_tenant_id
+         AND customer_phone_hmac = "00_Razorpay".hmac_phone(p_payload->>'customer_phone')
+         AND amount              = (p_payload->>'amount')::bigint
+         AND status              IN ('created', 'attempted')
+         AND created_at          > now() - INTERVAL '120 seconds'
+       FOR UPDATE
+    ) INTO v_dup_exists;
+
+    IF v_dup_exists THEN
+      RAISE EXCEPTION 'duplicate_order_attempt: a recent order already exists for this phone and amount within 120 seconds';
+    END IF;
+
     v_result_order := "00_Razorpay".save_or_update_order(
       p_tenant_id,
       p_payload->>'razorpay_order_id',
@@ -786,28 +846,32 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
-  v_phone_enc     bytea;
-  v_match_found   boolean;
+  v_phone_hmac  bytea;
+  v_match_found boolean;
 BEGIN
   -- Currency guard
   IF p_currency != 'INR' THEN
     RAISE EXCEPTION 'check_duplicate_attempt: only INR is supported, got %', p_currency;
   END IF;
 
-  -- Encrypt the incoming phone for comparison against stored encrypted values
-  v_phone_enc := "00_Razorpay".encrypt_phone(p_phone);
+  -- Belt #1 UX pre-check: fast feedback before the Razorpay call.
+  -- NOT atomic — the authoritative atomic guard is inside record_transaction
+  -- (belt #2, SELECT FOR UPDATE in the same transaction as the INSERT).
+  -- Window extended to 120s to cover Razorpay roundtrip time (2–10s) plus
+  -- processing overhead, matching the window in record_transaction.
+  v_phone_hmac := "00_Razorpay".hmac_phone(p_phone);
 
-  -- Hard match: tenant + encrypted phone + amount + currency within 30 seconds.
-  -- session_device_id is NOT part of the block condition (spec §8).
+  -- Hard match: tenant + phone HMAC + amount + currency within 120 seconds.
+  -- session_device_id is NOT part of the block condition.
   SELECT EXISTS (
     SELECT 1
       FROM "00_Razorpay".orders
-     WHERE tenant_id              = p_tenant_id
-       AND customer_phone_encrypted = v_phone_enc
-       AND amount                  = p_amount
-       AND currency                = p_currency
-       AND status                  IN ('created', 'attempted')
-       AND created_at              > now() - INTERVAL '30 seconds'
+     WHERE tenant_id          = p_tenant_id
+       AND customer_phone_hmac = v_phone_hmac
+       AND amount              = p_amount
+       AND currency            = p_currency
+       AND status              IN ('created', 'attempted')
+       AND created_at          > now() - INTERVAL '120 seconds'
   ) INTO v_match_found;
 
   RETURN v_match_found;
@@ -837,8 +901,14 @@ AS $$
 DECLARE
   v_tenant_id uuid;
 BEGIN
-  -- Derive tenant_id from JWT — never from caller-supplied parameter
-  v_tenant_id := (auth.jwt() ->> 'tenant_id')::uuid;
+  -- Derive tenant_id from JWT — support both top-level claim and user_metadata.tenant_id
+  -- Supabase Auth JWTs store custom fields under user_metadata, not at the top level.
+  -- COALESCE checks top-level first (for custom/service JWTs), then user_metadata
+  -- (for standard Supabase Auth sign-in JWTs).
+  v_tenant_id := COALESCE(
+    (auth.jwt() ->> 'tenant_id')::uuid,
+    (auth.jwt() -> 'user_metadata' ->> 'tenant_id')::uuid
+  );
 
   IF v_tenant_id IS NULL THEN
     RAISE EXCEPTION 'get_transactions: tenant_id claim missing from JWT';
@@ -943,7 +1013,7 @@ $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION "00_Razorpay".erase_customer_data(
   p_tenant_id uuid,
-  p_phone     text    -- plaintext phone to match against stored encrypted values
+  p_phone     text    -- plaintext phone to match against stored HMAC values
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -951,27 +1021,32 @@ SECURITY DEFINER
 SET search_path = "00_Razorpay", pg_temp
 AS $$
 DECLARE
-  v_phone_enc     bytea;
+  v_phone_hmac    bytea;
   v_orders_erased int;
   v_subs_erased   int;
 BEGIN
-  v_phone_enc := "00_Razorpay".encrypt_phone(p_phone);
+  -- Option A FIX: use HMAC for lookup, not encrypt_phone.
+  -- encrypt_phone is non-deterministic (random nonce), so it cannot be used
+  -- in a WHERE clause to find existing rows. hmac_phone IS deterministic.
+  v_phone_hmac := "00_Razorpay".hmac_phone(p_phone);
 
-  -- Erase from orders
+  -- Erase from orders (match by HMAC, then null both encrypted fields)
   UPDATE "00_Razorpay".orders
      SET customer_phone_encrypted    = NULL,
+         customer_phone_hmac         = NULL,
          session_device_id_encrypted = NULL,
          updated_at                  = now()
    WHERE tenant_id                   = p_tenant_id
-     AND customer_phone_encrypted    = v_phone_enc;
+     AND customer_phone_hmac         = v_phone_hmac;
   GET DIAGNOSTICS v_orders_erased = ROW_COUNT;
 
   -- Erase from subscriptions
   UPDATE "00_Razorpay".subscriptions
      SET customer_phone_encrypted = NULL,
+         customer_phone_hmac      = NULL,
          updated_at               = now()
    WHERE tenant_id                = p_tenant_id
-     AND customer_phone_encrypted = v_phone_enc;
+     AND customer_phone_hmac      = v_phone_hmac;
   GET DIAGNOSTICS v_subs_erased = ROW_COUNT;
 
   RETURN jsonb_build_object(
@@ -1039,42 +1114,50 @@ DECLARE
   v_orders_anonymized int;
   v_subs_anonymized   int;
 BEGIN
+  -- Option A FIX: use customer_phone_hmac for cross-row equality comparison.
+  -- The original code compared customer_phone_encrypted = o.customer_phone_encrypted,
+  -- which is WRONG with random-nonce secretbox: the same phone encrypted twice gives
+  -- two different ciphertexts, so the NOT EXISTS clause would never find a match.
+  -- HMAC is deterministic, so comparing hmac values across rows is correct.
+
   -- Anonymize orders older than 5 years where the phone hasn't appeared in
   -- a newer order (within 5 years from now).
   UPDATE "00_Razorpay".orders o
      SET customer_phone_encrypted    = NULL,
+         customer_phone_hmac         = NULL,
          session_device_id_encrypted = NULL,
          updated_at                  = now()
    WHERE o.created_at < now() - INTERVAL '5 years'
-     AND o.customer_phone_encrypted IS NOT NULL
-     -- No newer order with the same encrypted phone exists within the 5-year window
+     AND o.customer_phone_hmac IS NOT NULL
+     -- No newer order with the same phone HMAC exists within the 5-year window
      AND NOT EXISTS (
        SELECT 1 FROM "00_Razorpay".orders newer
-        WHERE newer.tenant_id                = o.tenant_id
-          AND newer.customer_phone_encrypted = o.customer_phone_encrypted
-          AND newer.created_at              >= now() - INTERVAL '5 years'
-          AND newer.id                      != o.id
+        WHERE newer.tenant_id           = o.tenant_id
+          AND newer.customer_phone_hmac = o.customer_phone_hmac
+          AND newer.created_at         >= now() - INTERVAL '5 years'
+          AND newer.id                 != o.id
      );
   GET DIAGNOSTICS v_orders_anonymized = ROW_COUNT;
 
   -- Anonymize subscriptions older than 5 years with same logic
   UPDATE "00_Razorpay".subscriptions s
      SET customer_phone_encrypted = NULL,
+         customer_phone_hmac      = NULL,
          updated_at               = now()
    WHERE s.created_at < now() - INTERVAL '5 years'
-     AND s.customer_phone_encrypted IS NOT NULL
+     AND s.customer_phone_hmac IS NOT NULL
      AND NOT EXISTS (
        SELECT 1 FROM "00_Razorpay".subscriptions newer_s
-        WHERE newer_s.tenant_id                = s.tenant_id
-          AND newer_s.customer_phone_encrypted = s.customer_phone_encrypted
-          AND newer_s.created_at              >= now() - INTERVAL '5 years'
-          AND newer_s.id                      != s.id
+        WHERE newer_s.tenant_id           = s.tenant_id
+          AND newer_s.customer_phone_hmac = s.customer_phone_hmac
+          AND newer_s.created_at         >= now() - INTERVAL '5 years'
+          AND newer_s.id                 != s.id
      )
      AND NOT EXISTS (
        SELECT 1 FROM "00_Razorpay".orders o2
-        WHERE o2.tenant_id                = s.tenant_id
-          AND o2.customer_phone_encrypted = s.customer_phone_encrypted
-          AND o2.created_at             >= now() - INTERVAL '5 years'
+        WHERE o2.tenant_id           = s.tenant_id
+          AND o2.customer_phone_hmac = s.customer_phone_hmac
+          AND o2.created_at         >= now() - INTERVAL '5 years'
      );
   GET DIAGNOSTICS v_subs_anonymized = ROW_COUNT;
 
@@ -1128,4 +1211,6 @@ GRANT EXECUTE ON FUNCTION "00_Razorpay".purge_expired_webhook_payloads() TO serv
 GRANT EXECUTE ON FUNCTION "00_Razorpay".anonymize_stale_customer_data() TO service_role;
 GRANT EXECUTE ON FUNCTION "00_Razorpay".encrypt_phone(text) TO service_role;
 GRANT EXECUTE ON FUNCTION "00_Razorpay".decrypt_phone(bytea) TO service_role;
+-- NEW: grant the hmac_phone function added in 1_schema.sql
+GRANT EXECUTE ON FUNCTION "00_Razorpay".hmac_phone(text) TO service_role;
 GRANT EXECUTE ON FUNCTION "00_Razorpay".set_updated_at() TO service_role;

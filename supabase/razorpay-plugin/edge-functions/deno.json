@@ -1,9 +1,9 @@
 {
-  "lock": false,
+  "lock": true,
   "nodeModulesDir": false,
   "imports": {
-    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2",
-    "razorpay": "https://esm.sh/razorpay@2"
+    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.45.4",
+    "razorpay": "https://esm.sh/razorpay@2.9.2"
   },
   "compilerOptions": {
     "lib": ["deno.window"],
