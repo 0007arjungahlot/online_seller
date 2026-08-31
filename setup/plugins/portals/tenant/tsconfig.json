@@ -21,10 +21,13 @@
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@platform/theme": ["../../themes/theme_dashboard/index.ts"],
+      "@platform/theme/*": ["../../themes/theme_dashboard/*"],
+      "@platform/orchestrator": ["../../../orchestrator/src/index.ts"],
+      "@platform/orchestrator/*": ["../../../orchestrator/src/*"]
     },
-
-    "types": ["vite/client"]
+    "types": []
   },
   "include": ["src"]
 }

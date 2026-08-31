@@ -13,7 +13,7 @@ Portals only declare **what** goes on each screen using a typed TypeScript `Scre
 
 ### Required Reference:
 Before creating or editing any screen, **read the complete specification in:**
-👉 **`setup/plugins/themes/apex_dashboard/THEME_SCHEMA_GUIDE.md`**
+👉 **`setup/plugins/themes/theme_dashboard/THEME_SCHEMA_GUIDE.md`**
 
 ---
 
@@ -28,7 +28,7 @@ import type { ScreenSchema } from '@platform/theme';
 export const screenConfig: ScreenSchema = {
   metadata: {
     portal_type: 'dashboard',
-    theme: 'apex_dashboard',
+    theme: 'theme_dashboard',
   },
   screen: {
     name: 'Screen Name',

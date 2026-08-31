@@ -3,7 +3,7 @@ import type { ScreenSchema } from '@platform/theme';
 export const tenantHomeScreenSchema: ScreenSchema = {
   metadata: {
     portal_type: 'merchant',
-    theme: 'apex_dashboard',
+    theme: 'theme_dashboard',
   },
   screen: {
     name: 'Home',

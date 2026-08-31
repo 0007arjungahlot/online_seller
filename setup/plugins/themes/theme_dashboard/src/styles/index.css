@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import '../../templates/apex-dashboard.css';
+@import '../../templates/apexdashboard-shadcn.css';
+@import './base.css';
+@import './responsive.css';
+

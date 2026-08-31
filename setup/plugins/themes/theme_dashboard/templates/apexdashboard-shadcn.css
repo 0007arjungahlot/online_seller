@@ -1,0 +1,438 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * THEME: Apex Dashboard Shadcn (Semantic Design Token Engine)
+ * File: templates/apexdashboard-shadcn.css
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 
+ * Complete design token system for the Shadcn-style Apex Dashboard theme.
+ * Uses OKLCH perceptually uniform color space with support for 6 color presets
+ * (Emerald, Blue, Violet, Rose, Orange, Slate) and 3 density scales.
+ */
+
+/* ── Light Mode Root Tokens (Shadcn Engine) ─────────────────────────────── */
+:root[data-template="apexdashboard-shadcn"],
+:root[data-theme-engine="shadcn"],
+[data-template="apexdashboard-shadcn"],
+[data-theme-engine="shadcn"],
+:root:not([data-template="apex-dashboard"]):not([data-theme-engine="apex"]) {
+  color-scheme: light;
+
+    /* Base Radii & Metrics */
+    --radius: 0.5rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-2xl: calc(var(--radius) + 8px);
+
+    /* Surfaces & Neutrals */
+    --background: oklch(98.5% 0.002 240);
+    --foreground: oklch(15.5% 0.015 240);
+    --card: oklch(100% 0 0);
+    --card-foreground: oklch(15.5% 0.015 240);
+    --popover: oklch(100% 0 0);
+    --popover-foreground: oklch(15.5% 0.015 240);
+
+    /* Brand / Primary */
+    --primary: oklch(48% 0.175 160);
+    --primary-foreground: oklch(98.5% 0.002 240);
+
+    /* Secondary & Muted */
+    --secondary: oklch(96% 0.005 240);
+    --secondary-foreground: oklch(20.5% 0.015 240);
+    --muted: oklch(96% 0.005 240);
+    --muted-foreground: oklch(52% 0.015 240);
+    --accent: oklch(94.5% 0.008 240);
+    --accent-foreground: oklch(15.5% 0.015 240);
+
+    /* Status */
+    --destructive: oklch(57.7% 0.245 27.3);
+    --destructive-foreground: oklch(98.5% 0.002 240);
+    --success: oklch(52% 0.17 145);
+    --success-foreground: oklch(98.5% 0.002 240);
+    --warning: oklch(75% 0.175 75);
+    --warning-foreground: oklch(20.5% 0.015 240);
+
+    /* Structural & Outlines */
+    --border: oklch(92.2% 0.005 240);
+    --input: oklch(92.2% 0.005 240);
+    --ring: oklch(48% 0.175 160);
+
+    /* Chart Palette */
+    --chart-1: oklch(55% 0.175 160);
+    --chart-2: oklch(58% 0.14 195);
+    --chart-3: oklch(60% 0.16 250);
+    --chart-4: oklch(70% 0.15 75);
+    --chart-5: oklch(60% 0.16 320);
+
+    /* Sidebar Tokens (Light Mode) */
+    --sidebar: oklch(99% 0.002 240);
+    --sidebar-foreground: oklch(25% 0.015 240);
+    --sidebar-accent: oklch(94% 0.008 240);
+    --sidebar-accent-foreground: oklch(15.5% 0.015 240);
+    --sidebar-border: oklch(91.5% 0.005 240);
+    --sidebar-ring: oklch(48% 0.175 160);
+    --sidebar-primary: oklch(48% 0.175 160);
+    --sidebar-primary-foreground: oklch(99% 0.002 240);
+
+    /* Typography scale */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 1.875rem;
+    --text-4xl: 2.25rem;
+
+    /* Spacing scale */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+
+    /* Standard layout dimensions */
+    --sidebar-w: 260px;
+    --sidebar-w-mini: 68px;
+    --header-h: 64px;
+    --content-h: calc(100vh - var(--header-h));
+    --chart-h: 340px;
+    --card-min-w: 220px;
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.07), 0 8px 10px -6px rgb(0 0 0 / 0.04);
+
+    /* Transitions */
+    --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Fonts */
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ── Dark Mode Tokens (Shadcn Engine) ───────────────────────────────────── */
+.dark[data-template="apexdashboard-shadcn"],
+.dark[data-theme-engine="shadcn"],
+[data-theme="dark"][data-template="apexdashboard-shadcn"],
+[data-theme="dark"][data-theme-engine="shadcn"],
+:root.dark[data-template="apexdashboard-shadcn"],
+:root.dark[data-theme-engine="shadcn"],
+.dark:not([data-template="apex-dashboard"]):not([data-theme-engine="apex"]),
+[data-theme="dark"]:not([data-template="apex-dashboard"]):not([data-theme-engine="apex"]) {
+  color-scheme: dark;
+
+    /* Surfaces & Neutrals */
+    --background: oklch(11% 0.005 240);
+    --foreground: oklch(93% 0.005 240);
+    --card: oklch(15.5% 0.008 240);
+    --card-foreground: oklch(93% 0.005 240);
+    --popover: oklch(17% 0.008 240);
+    --popover-foreground: oklch(93% 0.005 240);
+
+    /* Brand / Primary */
+    --primary: oklch(65% 0.19 160);
+    --primary-foreground: oklch(11% 0.005 240);
+
+    /* Secondary & Muted */
+    --secondary: oklch(22% 0.008 240);
+    --secondary-foreground: oklch(93% 0.005 240);
+    --muted: oklch(20% 0.008 240);
+    --muted-foreground: oklch(65% 0.015 240);
+    --accent: oklch(23% 0.012 240);
+    --accent-foreground: oklch(98% 0.002 240);
+
+    /* Status */
+    --destructive: oklch(68% 0.245 27.3);
+    --destructive-foreground: oklch(14% 0.005 240);
+    --success: oklch(62% 0.17 145);
+    --success-foreground: oklch(11% 0.005 240);
+    --warning: oklch(75% 0.175 75);
+    --warning-foreground: oklch(11% 0.005 240);
+
+    /* Structural & Outlines */
+    --border: oklch(25% 0.008 240);
+    --input: oklch(25% 0.008 240);
+    --ring: oklch(65% 0.19 160);
+
+    /* Chart Palette (Dark Mode) */
+    --chart-1: oklch(65% 0.19 160);
+    --chart-2: oklch(58% 0.14 195);
+    --chart-3: oklch(62% 0.16 250);
+    --chart-4: oklch(70% 0.15 75);
+    --chart-5: oklch(60% 0.16 320);
+
+    /* Sidebar Tokens (Dark Mode) */
+    --sidebar: oklch(9.5% 0.005 240);
+    --sidebar-foreground: oklch(88% 0.005 240);
+    --sidebar-accent: oklch(19.5% 0.012 240);
+    --sidebar-accent-foreground: oklch(98% 0.002 240);
+    --sidebar-border: oklch(21% 0.008 240);
+    --sidebar-ring: oklch(65% 0.19 160);
+    --sidebar-primary: oklch(65% 0.19 160);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+
+    /* Dark mode shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.25);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.25);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   COLOR PRESETS ENGINE — 6 Dynamic Color Schemes (Light & Dark)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Emerald ── */
+[data-color-preset="emerald"],
+:root[data-color-preset="emerald"],
+html[data-color-preset="emerald"],
+[data-template][data-color-preset="emerald"],
+:root[data-template][data-color-preset="emerald"] {
+    --primary: oklch(48% 0.175 160);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(48% 0.175 160);
+    --chart-1: oklch(55% 0.175 160);
+    --sidebar-ring: oklch(48% 0.175 160);
+    --sidebar-primary: oklch(48% 0.175 160);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(48% 0.175 160);
+    --color-sidebar-primary: oklch(48% 0.175 160);
+}
+
+.dark[data-color-preset="emerald"],
+html.dark[data-color-preset="emerald"],
+:root.dark[data-color-preset="emerald"],
+[data-theme="dark"][data-color-preset="emerald"],
+.dark[data-template][data-color-preset="emerald"],
+html.dark[data-template][data-color-preset="emerald"],
+:root.dark[data-template][data-color-preset="emerald"],
+.dark:not([data-theme-engine="none"])[data-color-preset="emerald"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="emerald"] {
+    --primary: oklch(65% 0.19 160);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.19 160);
+    --chart-1: oklch(65% 0.19 160);
+    --sidebar-ring: oklch(65% 0.19 160);
+    --sidebar-primary: oklch(65% 0.19 160);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.19 160);
+    --color-sidebar-primary: oklch(65% 0.19 160);
+}
+
+/* ── Blue ── */
+[data-color-preset="blue"],
+:root[data-color-preset="blue"],
+html[data-color-preset="blue"],
+[data-template][data-color-preset="blue"],
+:root[data-template][data-color-preset="blue"] {
+    --primary: oklch(48% 0.19 240);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(48% 0.19 240);
+    --chart-1: oklch(55% 0.19 240);
+    --sidebar-ring: oklch(48% 0.19 240);
+    --sidebar-primary: oklch(48% 0.19 240);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(48% 0.19 240);
+    --color-sidebar-primary: oklch(48% 0.19 240);
+}
+
+.dark[data-color-preset="blue"],
+html.dark[data-color-preset="blue"],
+:root.dark[data-color-preset="blue"],
+[data-theme="dark"][data-color-preset="blue"],
+.dark[data-template][data-color-preset="blue"],
+html.dark[data-template][data-color-preset="blue"],
+:root.dark[data-template][data-color-preset="blue"],
+.dark:not([data-theme-engine="none"])[data-color-preset="blue"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="blue"] {
+    --primary: oklch(65% 0.19 240);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.19 240);
+    --chart-1: oklch(65% 0.19 240);
+    --sidebar-ring: oklch(65% 0.19 240);
+    --sidebar-primary: oklch(65% 0.19 240);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.19 240);
+    --color-sidebar-primary: oklch(65% 0.19 240);
+}
+
+/* ── Violet ── */
+[data-color-preset="violet"],
+:root[data-color-preset="violet"],
+html[data-color-preset="violet"],
+[data-template][data-color-preset="violet"],
+:root[data-template][data-color-preset="violet"] {
+    --primary: oklch(48% 0.19 280);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(48% 0.19 280);
+    --chart-1: oklch(55% 0.19 280);
+    --sidebar-ring: oklch(48% 0.19 280);
+    --sidebar-primary: oklch(48% 0.19 280);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(48% 0.19 280);
+    --color-sidebar-primary: oklch(48% 0.19 280);
+}
+
+.dark[data-color-preset="violet"],
+html.dark[data-color-preset="violet"],
+:root.dark[data-color-preset="violet"],
+[data-theme="dark"][data-color-preset="violet"],
+.dark[data-template][data-color-preset="violet"],
+html.dark[data-template][data-color-preset="violet"],
+:root.dark[data-template][data-color-preset="violet"],
+.dark:not([data-theme-engine="none"])[data-color-preset="violet"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="violet"] {
+    --primary: oklch(65% 0.19 280);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.19 280);
+    --chart-1: oklch(65% 0.19 280);
+    --sidebar-ring: oklch(65% 0.19 280);
+    --sidebar-primary: oklch(65% 0.19 280);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.19 280);
+    --color-sidebar-primary: oklch(65% 0.19 280);
+}
+
+/* ── Rose (Pink) ── */
+[data-color-preset="rose"],
+:root[data-color-preset="rose"],
+html[data-color-preset="rose"],
+[data-template][data-color-preset="rose"],
+:root[data-template][data-color-preset="rose"] {
+    --primary: oklch(52% 0.22 350);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(52% 0.22 350);
+    --chart-1: oklch(60% 0.22 350);
+    --sidebar-ring: oklch(52% 0.22 350);
+    --sidebar-primary: oklch(52% 0.22 350);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(52% 0.22 350);
+    --color-sidebar-primary: oklch(52% 0.22 350);
+}
+
+.dark[data-color-preset="rose"],
+html.dark[data-color-preset="rose"],
+:root.dark[data-color-preset="rose"],
+[data-theme="dark"][data-color-preset="rose"],
+.dark[data-template][data-color-preset="rose"],
+html.dark[data-template][data-color-preset="rose"],
+:root.dark[data-template][data-color-preset="rose"],
+.dark:not([data-theme-engine="none"])[data-color-preset="rose"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="rose"] {
+    --primary: oklch(65% 0.22 350);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.22 350);
+    --chart-1: oklch(65% 0.22 350);
+    --sidebar-ring: oklch(65% 0.22 350);
+    --sidebar-primary: oklch(65% 0.22 350);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.22 350);
+    --color-sidebar-primary: oklch(65% 0.22 350);
+}
+
+/* ── Orange ── */
+[data-color-preset="orange"],
+:root[data-color-preset="orange"],
+html[data-color-preset="orange"],
+[data-template][data-color-preset="orange"],
+:root[data-template][data-color-preset="orange"] {
+    --primary: oklch(52% 0.19 50);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(52% 0.19 50);
+    --chart-1: oklch(60% 0.19 50);
+    --sidebar-ring: oklch(52% 0.19 50);
+    --sidebar-primary: oklch(52% 0.19 50);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(52% 0.19 50);
+    --color-sidebar-primary: oklch(52% 0.19 50);
+}
+
+.dark[data-color-preset="orange"],
+html.dark[data-color-preset="orange"],
+:root.dark[data-color-preset="orange"],
+[data-theme="dark"][data-color-preset="orange"],
+.dark[data-template][data-color-preset="orange"],
+html.dark[data-template][data-color-preset="orange"],
+:root.dark[data-template][data-color-preset="orange"],
+.dark:not([data-theme-engine="none"])[data-color-preset="orange"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="orange"] {
+    --primary: oklch(65% 0.19 50);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.19 50);
+    --chart-1: oklch(65% 0.19 50);
+    --sidebar-ring: oklch(65% 0.19 50);
+    --sidebar-primary: oklch(65% 0.19 50);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.19 50);
+    --color-sidebar-primary: oklch(65% 0.19 50);
+}
+
+/* ── Slate ── */
+[data-color-preset="slate"],
+:root[data-color-preset="slate"],
+html[data-color-preset="slate"],
+[data-template][data-color-preset="slate"],
+:root[data-template][data-color-preset="slate"] {
+    --primary: oklch(48% 0.02 260);
+    --primary-foreground: oklch(98.5% 0.002 240);
+    --ring: oklch(48% 0.02 260);
+    --chart-1: oklch(55% 0.02 260);
+    --sidebar-ring: oklch(48% 0.02 260);
+    --sidebar-primary: oklch(48% 0.02 260);
+    --sidebar-primary-foreground: oklch(98.5% 0.002 240);
+    --color-primary: oklch(48% 0.02 260);
+    --color-sidebar-primary: oklch(48% 0.02 260);
+}
+
+.dark[data-color-preset="slate"],
+html.dark[data-color-preset="slate"],
+:root.dark[data-color-preset="slate"],
+[data-theme="dark"][data-color-preset="slate"],
+.dark[data-template][data-color-preset="slate"],
+html.dark[data-template][data-color-preset="slate"],
+:root.dark[data-template][data-color-preset="slate"],
+.dark:not([data-theme-engine="none"])[data-color-preset="slate"],
+[data-theme="dark"]:not([data-theme-engine="none"])[data-color-preset="slate"] {
+    --primary: oklch(65% 0.02 260);
+    --primary-foreground: oklch(11% 0.005 240);
+    --ring: oklch(65% 0.02 260);
+    --chart-1: oklch(65% 0.02 260);
+    --sidebar-ring: oklch(65% 0.02 260);
+    --sidebar-primary: oklch(65% 0.02 260);
+    --sidebar-primary-foreground: oklch(11% 0.005 240);
+    --color-primary: oklch(65% 0.02 260);
+    --color-sidebar-primary: oklch(65% 0.02 260);
+}
+
+/* ── Density Presets ────────────────────────────────────────────────────── */
+.density-compact:not([data-theme-engine="apex"]) {
+    --table-row-height: 2rem;
+    --table-cell-py: 0.25rem;
+    --card-padding: 0.75rem;
+    --spacing-unit: 0.75;
+}
+
+.density-comfortable:not([data-theme-engine="apex"]) {
+    --table-row-height: 2.75rem;
+    --table-cell-py: 0.5rem;
+    --card-padding: 1.25rem;
+    --spacing-unit: 1;
+}
+
+.density-spacious:not([data-theme-engine="apex"]) {
+    --table-row-height: 3.5rem;
+    --table-cell-py: 0.75rem;
+    --card-padding: 1.75rem;
+    --spacing-unit: 1.25;
+}

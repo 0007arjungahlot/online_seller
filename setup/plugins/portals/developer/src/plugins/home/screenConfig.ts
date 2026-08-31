@@ -3,7 +3,7 @@ import type { ScreenSchema } from '@platform/theme';
 export const developerHomeScreenSchema: ScreenSchema = {
   metadata: {
     portal_type: 'developer',
-    theme: 'apex_dashboard',
+    theme: 'theme_dashboard',
   },
   screen: {
     name: 'Home',

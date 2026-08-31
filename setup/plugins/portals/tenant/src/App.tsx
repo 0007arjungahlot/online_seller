@@ -7,13 +7,11 @@ import {
   OrchestratorState,
   useOrchestratorState,
 } from '@platform/orchestrator';
-import { ThemeProvider as ClassicThemeProvider, AppShellLayout as ClassicAppShellLayout } from '@platform/theme';
-import { ThemeProvider as ShadcnThemeProvider, AppShellLayout as ShadcnAppShellLayout } from '@platform/theme-shadcn';
+import { ThemeProvider, AppShellLayout } from '@platform/theme';
 import '@platform/theme/styles';
-import '@platform/theme-shadcn/styles';
 import { supabase } from './supabaseClient';
 import { tenantPluginCatalog } from './config/tenantPluginCatalog';
-import { ThemeChoiceProvider, useThemeChoice } from './theme/ThemeChoiceContext';
+import { ThemeChoiceProvider } from './theme/ThemeChoiceContext';
 import { ThemeChooserButton } from './theme/ThemeChooserButton';
 
 /**
@@ -22,7 +20,6 @@ import { ThemeChooserButton } from './theme/ThemeChooserButton';
 function TenantShell({ children }: { children: React.ReactNode }) {
   const navTree = useNavigationTree();
   const state = useOrchestratorState();
-  const { themeChoice } = useThemeChoice();
 
   const navSections = [
     { label: 'Main',         items: navTree.main },
@@ -38,39 +35,23 @@ function TenantShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  const shellProps = {
-    navSections,
-    LinkComponent: Link,
-    portalName: "Merchant Portal",
-    portalBadge: "Pro",
-    badgeColor: "var(--success)",
-    headerRight,
-    isLoading: state === OrchestratorState.Loading,
-  };
-
-  if (themeChoice === 'shadcn') {
-    return (
-      <ShadcnAppShellLayout {...shellProps}>
-        {children}
-      </ShadcnAppShellLayout>
-    );
-  }
-
   return (
-    <ClassicAppShellLayout {...shellProps}>
+    <AppShellLayout
+      navSections={navSections}
+      LinkComponent={Link}
+      portalName="Merchant Portal"
+      portalBadge="Pro"
+      badgeColor="var(--success)"
+      headerRight={headerRight}
+      isLoading={state === OrchestratorState.Loading}
+    >
       {children}
-    </ClassicAppShellLayout>
+    </AppShellLayout>
   );
 }
 
 function ThemeProviderWrapper({ children }: { children: React.ReactNode }) {
-  const { themeChoice } = useThemeChoice();
-
-  if (themeChoice === 'shadcn') {
-    return <ShadcnThemeProvider>{children}</ShadcnThemeProvider>;
-  }
-
-  return <ClassicThemeProvider>{children}</ClassicThemeProvider>;
+  return <ThemeProvider>{children}</ThemeProvider>;
 }
 
 /**

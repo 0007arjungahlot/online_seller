@@ -1,0 +1,184 @@
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * THEME 1: Apex Dashboard (Classic Enterprise / Indigo-Sapphire Engine)
+ * File: templates/apex-dashboard.css
+ * ═══════════════════════════════════════════════════════════════════════════
+ * 
+ * Visual Personality:
+ * - Brand: Royal Indigo (#4338ca in light, #818cf8 in dark) with Cyan & Amber accents
+ * - Radii: Distinctive curved enterprise corners (--radius: 0.875rem / 14px)
+ * - Canvas: Elevated cool slate canvas with floating cards and soft indigo glow
+ * - Sidebar: High-contrast midnight sidebar in both light and dark modes
+ */
+
+/* ── Light Mode (Apex Dashboard Classic) ────────────────────────────────── */
+:root[data-template="apex-dashboard"],
+:root[data-theme-engine="apex"],
+[data-template="apex-dashboard"],
+[data-theme-engine="apex"],
+.theme-apex {
+  color-scheme: light;
+
+  /* Surfaces & Canvas (High-contrast cool slate background) */
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  /* Brand / Primary (Deep Royal Indigo) */
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --secondary: #e0e7ff;
+  --secondary-foreground: #312e81;
+  --muted: #e2e8f0;
+  --muted-foreground: #475569;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
+
+  /* Status Colors */
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #059669;
+  --success-foreground: #ffffff;
+  --warning: #d97706;
+  --warning-foreground: #ffffff;
+  --info: #0284c7;
+  --info-foreground: #ffffff;
+
+  /* Borders, Radii & Focus (Curved 14px Enterprise Corners) */
+  --border: rgba(99, 102, 241, 0.16);
+  --input: #cbd5e1;
+  --ring: #6366f1;
+  --radius: 0.875rem;
+
+  /* Sidebar Tokens (Classic High-Contrast Midnight Navy in Light Mode) */
+  --sidebar: #0f172a;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #6366f1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e293b;
+  --sidebar-ring: #6366f1;
+
+  /* Chart Palette (Enterprise Sapphire) */
+  --chart-1: #4338ca;
+  --chart-2: #0284c7;
+  --chart-3: #7c3aed;
+  --chart-4: #d97706;
+  --chart-5: #db2777;
+
+  /* Layout Dimensions */
+  --sidebar-w: 268px;
+  --sidebar-w-mini: 72px;
+  --header-h: 66px;
+
+  /* Shadows (Multi-layered Colored Elevation with Indigo Glow) */
+  --shadow-sm: 0 1px 3px 0 rgba(79, 70, 229, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 6px 16px -2px rgba(79, 70, 229, 0.12), 0 2px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 14px 28px -4px rgba(79, 70, 229, 0.16), 0 6px 12px -2px rgba(0, 0, 0, 0.06);
+  --shadow-xl: 0 24px 38px -6px rgba(79, 70, 229, 0.20), 0 10px 16px -4px rgba(0, 0, 0, 0.08);
+
+  /* Legacy Aliases */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* ── Dark Mode (Apex Dashboard Classic) ─────────────────────────────────── */
+.dark[data-template="apex-dashboard"],
+.dark[data-theme-engine="apex"],
+[data-theme="dark"][data-template="apex-dashboard"],
+[data-theme="dark"][data-theme-engine="apex"],
+:root.dark[data-template="apex-dashboard"],
+:root.dark[data-theme-engine="apex"],
+html.dark.theme-apex {
+  color-scheme: dark;
+
+  /* Surfaces & Backgrounds (Deep Midnight Sapphire) */
+  --background: #070b14;
+  --foreground: #f8fafc;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+
+  /* Brand / Action Colors (Bright Electric Indigo) */
+  --primary: #818cf8;
+  --primary-foreground: #070b14;
+  --secondary: #1e293b;
+  --secondary-foreground: #e0e7ff;
+  --muted: #162036;
+  --muted-foreground: #94a3b8;
+  --accent: #1e294b;
+  --accent-foreground: #ffffff;
+
+  /* Status Colors */
+  --destructive: #f87171;
+  --destructive-foreground: #450a0a;
+  --success: #34d399;
+  --success-foreground: #064e3b;
+  --warning: #fbbf24;
+  --warning-foreground: #451a03;
+  --info: #38bdf8;
+  --info-foreground: #082f49;
+
+  /* Borders, Inputs & Focus */
+  --border: rgba(129, 140, 248, 0.22);
+  --input: #1e293b;
+  --ring: #818cf8;
+  --radius: 0.875rem;
+
+  /* Sidebar Tokens (Dark Mode - Midnight Obsidian Navy) */
+  --sidebar: #050811;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #818cf8;
+  --sidebar-primary-foreground: #070b14;
+  --sidebar-accent: #111a33;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #131d38;
+  --sidebar-ring: #818cf8;
+
+  /* Charts Palette */
+  --chart-1: #818cf8;
+  --chart-2: #38bdf8;
+  --chart-3: #a78bfa;
+  --chart-4: #fbbf24;
+  --chart-5: #f472b6;
+
+  /* Shadows (Dark Indigo Glow Elevation) */
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 6px 18px -2px rgba(0, 0, 0, 0.65), 0 2px 6px -2px rgba(129, 140, 248, 0.16);
+  --shadow-lg: 0 14px 32px -4px rgba(0, 0, 0, 0.75), 0 4px 12px -2px rgba(129, 140, 248, 0.22);
+  --shadow-xl: 0 24px 44px -6px rgba(0, 0, 0, 0.85), 0 8px 18px -4px rgba(129, 140, 248, 0.28);
+}

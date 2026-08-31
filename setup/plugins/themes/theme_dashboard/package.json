@@ -1,0 +1,57 @@
+{
+  "name": "@platform/theme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Unified Theme Dashboard plugin (Apex & Shadcn engine) — CSS tokens, ThemeContext, layout, SDUI engine, and data-display components",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+    "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./styles": "./src/styles/index.css",
+    "./styles/base": "./src/styles/base.css",
+    "./templates/apex-dashboard": "./templates/apex-dashboard.css",
+    "./templates/apexdashboard-shadcn": "./templates/apexdashboard-shadcn.css"
+  },
+  "files": [
+    "dist",
+    "src/styles"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "tsc --project tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts,.tsx",
+    "verify": "npm run typecheck && npm run build"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "recharts": "^2.0.0 || ^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "recharts": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^4.3.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "recharts": "^3.10.1",
+    "tailwind-merge": "^3.6.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5",
+    "vite": "^6.1.0"
+  },
+  "keywords": ["theme", "plugin", "dashboard", "apex", "react", "css-variables"],
+  "license": "MIT"
+}
