@@ -17,6 +17,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@platform/theme/styles': path.resolve(__dirname, '../../themes/theme_dashboard/src/styles/index.css'),
+      '@platform/theme': path.resolve(__dirname, '../../themes/theme_dashboard/index.ts'),
+      '@platform/orchestrator': path.resolve(__dirname, '../../../orchestrator/src/index.ts'),
     },
   },
 });

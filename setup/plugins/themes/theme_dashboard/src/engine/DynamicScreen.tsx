@@ -100,8 +100,10 @@ export function DynamicScreen({ schema, data = {}, onAction, slots = {} }: Dynam
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 'var(--space-6)',
+        gap: 'var(--section-gap, 1.75rem)',
         width: '100%',
+        minWidth: 0,
+        boxSizing: 'border-box',
       }}
     >
       {/* Screen Header */}
@@ -111,18 +113,20 @@ export function DynamicScreen({ schema, data = {}, onAction, slots = {} }: Dynam
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 'var(--space-4)',
+            gap: '1rem',
             flexWrap: 'wrap',
+            paddingBottom: '0.25rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <h1
               style={{
-                fontSize: 'var(--text-2xl)',
-                fontWeight: 'var(--font-bold)',
+                fontSize: '1.5rem',
+                fontWeight: 700,
                 color: 'var(--foreground)',
                 margin: 0,
                 lineHeight: 1.2,
+                letterSpacing: '-0.02em',
               }}
             >
               {screen.header.title}
@@ -135,7 +139,7 @@ export function DynamicScreen({ schema, data = {}, onAction, slots = {} }: Dynam
           </div>
 
           {screen.header.actions && screen.header.actions.length > 0 && (
-            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               {screen.header.actions.map((btn, i) => (
                 <Button
                   key={i}

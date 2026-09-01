@@ -64,9 +64,9 @@ export { Modal } from './src/primitives/Modal';                 // [FIX-5]
 export { DropdownMenu } from './src/primitives/DropdownMenu';   // [FIX-5]
 
 // ── Layouts ─────────────────────────────────────────────────────────────────────
-// AppShellLayout is the main portal shell — collapsible sidebar, dark/light toggle
-export { AppShellLayout } from './src/layouts/AppShellLayout';
-export type { AppShellLayoutProps, NavSection, NavItem, LinkComponent as ThemeLinkComponent } from './src/layouts/AppShellLayout';
+// AppShellLayout is the main portal shell — collapsible sidebar, dark/light toggle, 6 shell layout presets
+export { AppShellLayout, LAYOUT_OPTIONS } from './src/layouts/AppShellLayout';
+export type { AppShellLayoutProps, NavSection, NavItem, LinkComponent as ThemeLinkComponent, ShellLayout, ShellLayoutOption } from './src/layouts/AppShellLayout';
 export { AppSidebar } from './src/layouts/AppSidebar';
 export { AppHeader } from './src/layouts/AppHeader';
 

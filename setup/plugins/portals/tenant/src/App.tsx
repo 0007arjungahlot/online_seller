@@ -11,8 +11,6 @@ import { ThemeProvider, AppShellLayout } from '@platform/theme';
 import '@platform/theme/styles';
 import { supabase } from './supabaseClient';
 import { tenantPluginCatalog } from './config/tenantPluginCatalog';
-import { ThemeChoiceProvider } from './theme/ThemeChoiceContext';
-import { ThemeChooserButton } from './theme/ThemeChooserButton';
 
 /**
  * Inner shell — must be inside OrchestratorProvider so useNavigationTree() works.
@@ -30,7 +28,6 @@ function TenantShell({ children }: { children: React.ReactNode }) {
 
   const headerRight = (
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <ThemeChooserButton />
       <TenantSelector />
     </div>
   );
@@ -50,30 +47,24 @@ function TenantShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ThemeProviderWrapper({ children }: { children: React.ReactNode }) {
-  return <ThemeProvider>{children}</ThemeProvider>;
-}
-
 /**
  * Tenant Portal App
  */
 export function App() {
   return (
     <BrowserRouter>
-      <ThemeChoiceProvider>
-        <ThemeProviderWrapper>
-          <OrchestratorProvider
-            supabase={supabase}
-            pluginCatalog={tenantPluginCatalog}
-            knownTenantSlugs={[]}
-            isPlatformAdmin={false}
-          >
-            <TenantShell>
-              <DynamicRouter />
-            </TenantShell>
-          </OrchestratorProvider>
-        </ThemeProviderWrapper>
-      </ThemeChoiceProvider>
+      <ThemeProvider defaultTemplate="apex-dashboard" defaultScheme="system">
+        <OrchestratorProvider
+          supabase={supabase}
+          pluginCatalog={tenantPluginCatalog}
+          knownTenantSlugs={[]}
+          isPlatformAdmin={false}
+        >
+          <TenantShell>
+            <DynamicRouter />
+          </TenantShell>
+        </OrchestratorProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

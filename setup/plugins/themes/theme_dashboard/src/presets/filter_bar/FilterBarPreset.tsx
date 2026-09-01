@@ -56,13 +56,16 @@ export function FilterBarPreset({ block, onFilterChange }: FilterBarPresetProps)
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 'var(--space-3)',
+        gap: 'var(--space-3, 0.75rem)',
         flexWrap: 'wrap',
-        padding: 'var(--space-3) var(--space-4)',
+        padding: 'var(--space-3, 0.75rem) var(--space-4, 1rem)',
         background: 'var(--card)',
         border: '1px solid var(--border)',
-        borderRadius: 'var(--radius)',
-        boxShadow: 'var(--shadow-sm)',
+        borderRadius: 'var(--radius, 0.5rem)',
+        boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))',
+        width: '100%',
+        boxSizing: 'border-box',
+        minWidth: 0,
       }}
     >
       {/* Filter icon */}
@@ -96,13 +99,13 @@ export function FilterBarPreset({ block, onFilterChange }: FilterBarPresetProps)
                   placeholder={filter.placeholder ?? 'Search…'}
                   style={{
                     width: '100%',
-                    height: '2rem',
+                    height: '2.125rem',
                     paddingLeft: 'calc(var(--space-2) * 2 + 13px)',
                     paddingRight: 'var(--space-2)',
-                    fontSize: 'var(--text-sm)',
+                    fontSize: 'var(--text-xs)',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--radius)',
-                    background: 'var(--input)',
+                    background: 'var(--muted)',
                     color: 'var(--foreground)',
                     outline: 'none',
                     fontFamily: 'var(--font-sans)',
@@ -118,21 +121,21 @@ export function FilterBarPreset({ block, onFilterChange }: FilterBarPresetProps)
                 value={String(currentVal ?? '')}
                 onChange={(e) => updateFilter(filter.key, e.target.value || undefined)}
                 style={{
-                  height: '2rem',
+                  height: '2.125rem',
                   padding: '0 var(--space-3)',
-                  fontSize: 'var(--text-sm)',
+                  fontSize: 'var(--text-xs)',
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--radius)',
-                  background: currentVal ? 'color-mix(in oklab, var(--primary) 8%, var(--input))' : 'var(--input)',
+                  background: currentVal ? 'color-mix(in oklch, var(--primary) 12%, var(--card))' : 'var(--card)',
                   color: 'var(--foreground)',
                   cursor: 'pointer',
                   fontFamily: 'var(--font-sans)',
                   outline: 'none',
                 }}
               >
-                <option value="">{filter.label}</option>
+                <option value="" style={{ background: 'var(--card)', color: 'var(--foreground)' }}>{filter.label}</option>
                 {filter.options.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
+                  <option key={opt} value={opt} style={{ background: 'var(--card)', color: 'var(--foreground)' }}>{opt}</option>
                 ))}
               </select>
             );
@@ -144,21 +147,23 @@ export function FilterBarPreset({ block, onFilterChange }: FilterBarPresetProps)
                 value={String(currentVal ?? '')}
                 onChange={(e) => updateFilter(filter.key, e.target.value || undefined)}
                 style={{
-                  height: '2rem',
+                  height: '2.125rem',
                   padding: '0 var(--space-3)',
-                  fontSize: 'var(--text-sm)',
+                  fontSize: 'var(--text-xs)',
                   border: '1px solid var(--border)',
                   borderRadius: 'var(--radius)',
-                  background: currentVal ? 'color-mix(in oklab, var(--primary) 8%, var(--input))' : 'var(--input)',
+                  background: currentVal ? 'color-mix(in oklch, var(--primary) 12%, var(--card))' : 'var(--card)',
                   color: 'var(--foreground)',
                   cursor: 'pointer',
                   fontFamily: 'var(--font-sans)',
                   outline: 'none',
                 }}
               >
-                <option value="">{filter.label}</option>
+                <option value="" style={{ background: 'var(--card)', color: 'var(--foreground)' }}>{filter.label}</option>
                 {(filter.presets ?? ['7d', '30d', '90d', '1y']).map((preset) => (
-                  <option key={preset} value={preset}>{DATE_PRESET_LABELS[preset] ?? preset}</option>
+                  <option key={preset} value={preset} style={{ background: 'var(--card)', color: 'var(--foreground)' }}>
+                    {DATE_PRESET_LABELS[preset] ?? preset}
+                  </option>
                 ))}
               </select>
             );

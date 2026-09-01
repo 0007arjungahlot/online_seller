@@ -8,16 +8,17 @@ import { createClient } from '@supabase/supabase-js';
 // `supabase` instance exported below rather than constructing its own client.
 // ---------------------------------------------------------------------------
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const supabaseUrl =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+  'https://placeholder-project.supabase.co';
+const supabaseAnonKey =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  'placeholder-anon-key-development';
 
-// Fail fast at module load time (not at first runtime call) so a missing
-// .env file surfaces as a clear, actionable error instead of a mysterious
-// "undefined" deep inside the Supabase SDK.
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    '[DeveloperPortal] Missing required environment variables.\n' +
-      'Create a .env file in setup/plugins/portals/developer/ with:\n' +
+if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+  console.warn(
+    '[DeveloperPortal] Running with development placeholder Supabase credentials.\n' +
+      'To connect to a live Supabase project, set in setup/plugins/portals/developer/.env:\n' +
       '  VITE_SUPABASE_URL=your_supabase_project_url\n' +
       '  VITE_SUPABASE_ANON_KEY=your_supabase_anon_key',
   );

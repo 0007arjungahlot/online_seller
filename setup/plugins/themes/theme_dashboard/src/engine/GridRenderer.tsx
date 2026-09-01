@@ -169,14 +169,17 @@ function MetricItemRenderer({ block }: { block: MetricBlock }): React.JSX.Elemen
 export function GridRenderer({ block }: GridRendererProps): React.JSX.Element {
   const bp = useBreakpoint();
   const cols = resolveGridCols(block.columns, bp);
-  const gap = block.gap ?? 'var(--space-4)';
+  const gap = block.gap ?? 'var(--card-gap, 1.25rem)';
 
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(${cols}, 1fr)`,
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gap,
+        width: '100%',
+        minWidth: 0,
+        boxSizing: 'border-box',
       }}
     >
       {block.items.map((item, idx) => {
@@ -190,7 +193,9 @@ export function GridRenderer({ block }: GridRendererProps): React.JSX.Element {
             key={idx}
             style={{
               gridColumn: clampedSpan > 1 ? `span ${clampedSpan}` : undefined,
-              height: '100%',
+              minWidth: 0,
+              width: '100%',
+              boxSizing: 'border-box',
               display: 'flex',
               flexDirection: 'column',
             }}

@@ -11,8 +11,6 @@ import { ThemeProvider, AppShellLayout } from '@platform/theme';
 import '@platform/theme/styles';
 import { supabase } from './supabaseClient';
 import { platformPluginCatalog } from './config/platformPluginCatalog';
-import { ThemeChoiceProvider } from './theme/ThemeChoiceContext';
-import { ThemeChooserButton } from './theme/ThemeChooserButton';
 
 /**
  * Inner shell — must be inside OrchestratorProvider so useNavigationTree() works.
@@ -35,16 +33,11 @@ function DevShell({ children }: { children: React.ReactNode }) {
       portalName="Developer Portal"
       portalBadge="Super-Admin"
       badgeColor="var(--primary)"
-      headerRight={<ThemeChooserButton />}
       isLoading={state === OrchestratorState.Loading}
     >
       {children}
     </AppShellLayout>
   );
-}
-
-function ThemeProviderWrapper({ children }: { children: React.ReactNode }) {
-  return <ThemeProvider>{children}</ThemeProvider>;
 }
 
 /**
@@ -53,20 +46,18 @@ function ThemeProviderWrapper({ children }: { children: React.ReactNode }) {
 export function App() {
   return (
     <BrowserRouter>
-      <ThemeChoiceProvider>
-        <ThemeProviderWrapper>
-          <OrchestratorProvider
-            supabase={supabase}
-            pluginCatalog={platformPluginCatalog}
-            knownTenantSlugs={[]}
-            isPlatformAdmin={true}
-          >
-            <DevShell>
-              <DynamicRouter />
-            </DevShell>
-          </OrchestratorProvider>
-        </ThemeProviderWrapper>
-      </ThemeChoiceProvider>
+      <ThemeProvider defaultTemplate="apex-dashboard" defaultScheme="system">
+        <OrchestratorProvider
+          supabase={supabase}
+          pluginCatalog={platformPluginCatalog}
+          knownTenantSlugs={[]}
+          isPlatformAdmin={true}
+        >
+          <DevShell>
+            <DynamicRouter />
+          </DevShell>
+        </OrchestratorProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }

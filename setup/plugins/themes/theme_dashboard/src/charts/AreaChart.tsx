@@ -167,13 +167,15 @@ export function AreaChart({
   const wrapperStyle: React.CSSProperties = {
     background: 'var(--card)',
     border: '1px solid var(--border)',
-    borderRadius: 'calc(var(--radius) + 4px)',
-    padding: 'var(--space-6)',
-    boxShadow: 'var(--shadow-sm)',
-    height: '100%',
-    boxSizing: 'border-box',
+    borderRadius: 'calc(var(--radius, 0.5rem) + 4px)',
+    padding: 'var(--card-padding, 1.35rem 1.5rem)',
+    boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))',
+    width: '100%',
+    minWidth: 0,
+    boxSizing: 'border-box' as const,
     display: 'flex',
-    flexDirection: 'column',
+    flexDirection: 'column' as const,
+    minHeight: '280px',
   };
 
   return (

@@ -106,43 +106,105 @@ const ZapIcon = () => (
   </svg>
 );
 
-const HomeIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-    <polyline points="9 22 9 12 15 12 15 22" />
+const DashboardNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="9" rx="2" fill="currentColor" fillOpacity="0.2" />
+    <rect x="14" y="3" width="7" height="5" rx="2" />
+    <rect x="14" y="12" width="7" height="9" rx="2" fill="currentColor" fillOpacity="0.15" />
+    <rect x="3" y="16" width="7" height="5" rx="2" />
   </svg>
 );
 
-const PlugIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M18 6L6 18M8 6v4m0 0H4m4 0l4-4M16 18v-4m0 0h4m-4 0l-4 4" />
+const SalesNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4H6z" />
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <path d="M16 10a4 4 0 01-8 0" fill="currentColor" fillOpacity="0.2" />
   </svg>
 );
 
-const BarChartIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" />
-    <line x1="6" y1="20" x2="6" y2="14" />
+const AnalyticsNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 20h18" strokeWidth="2" />
+    <path d="M18 16V8" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M12 16v-4" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M6 16v-2" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M4 11l5-5 4 4 7-7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <polyline points="16 3 20 3 20 7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
-const SettingsIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="3" />
+const IntegrationsNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7" rx="2" fill="currentColor" fillOpacity="0.2" />
+    <rect x="14" y="3" width="7" height="7" rx="2" />
+    <rect x="14" y="14" width="7" height="7" rx="2" fill="currentColor" fillOpacity="0.2" />
+    <rect x="3" y="14" width="7" height="7" rx="2" />
+    <path d="M6.5 10v4M10 6.5h4M17.5 10v4M10 17.5h4" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const SettingsNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" fill="currentColor" fillOpacity="0.25" />
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </svg>
 );
 
+const UsersNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+    <circle cx="9" cy="7" r="4" fill="currentColor" fillOpacity="0.2" />
+    <path d="M23 21v-2a4 4 0 00-3-3.87" />
+    <path d="M16 3.13a4 4 0 010 7.75" />
+  </svg>
+);
+
+const PaymentsNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+    <line x1="1" y1="10" x2="23" y2="10" />
+    <circle cx="6" cy="15" r="1.5" fill="currentColor" />
+    <circle cx="10" cy="15" r="1.5" fill="currentColor" fillOpacity="0.4" />
+  </svg>
+);
+
+const DocsNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="16" y1="13" x2="8" y2="13" />
+    <line x1="16" y1="17" x2="8" y2="17" />
+    <line x1="10" y1="9" x2="8" y2="9" />
+  </svg>
+);
+
+const SecurityNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="currentColor" fillOpacity="0.15" />
+    <circle cx="12" cy="11" r="2" />
+    <path d="M12 13v3" strokeLinecap="round" />
+  </svg>
+);
+
+const SparkleNavIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 2L9.5 9.5 2 12l7.5 2.5L12 22l2.5-7.5L22 12l-7.5-2.5z" fill="currentColor" fillOpacity="0.2" />
+  </svg>
+);
+
 function NavIcon({ icon, label }: { icon?: string; label: string }): React.JSX.Element {
-  const key = (icon ?? label).toLowerCase();
-  if (key.includes('home') || key.includes('overview') || key.includes('dashboard')) return <HomeIcon />;
-  if (key.includes('setting') || key.includes('config')) return <SettingsIcon />;
-  if (key.includes('analytic') || key.includes('report') || key.includes('chart')) return <BarChartIcon />;
-  return <PlugIcon />;
+  const key = `${icon ?? ''} ${label}`.toLowerCase();
+  if (key.includes('home') || key.includes('overview') || key.includes('dashboard') || key.includes('main')) return <DashboardNavIcon />;
+  if (key.includes('analytic') || key.includes('report') || key.includes('chart') || key.includes('telemetry')) return <AnalyticsNavIcon />;
+  if (key.includes('sale') || key.includes('order') || key.includes('commerce') || key.includes('cart') || key.includes('product')) return <SalesNavIcon />;
+  if (key.includes('plug') || key.includes('integrat') || key.includes('app') || key.includes('market') || key.includes('catalog') || key.includes('extension')) return <IntegrationsNavIcon />;
+  if (key.includes('setting') || key.includes('config') || key.includes('prefer') || key.includes('admin') || key.includes('setup')) return <SettingsNavIcon />;
+  if (key.includes('user') || key.includes('tenant') || key.includes('team') || key.includes('customer') || key.includes('member') || key.includes('org')) return <UsersNavIcon />;
+  if (key.includes('pay') || key.includes('bill') || key.includes('invoice') || key.includes('financ') || key.includes('subscription')) return <PaymentsNavIcon />;
+  if (key.includes('doc') || key.includes('api') || key.includes('log') || key.includes('guide')) return <DocsNavIcon />;
+  if (key.includes('secur') || key.includes('key') || key.includes('secret') || key.includes('auth') || key.includes('permission')) return <SecurityNavIcon />;
+  return <SparkleNavIcon />;
 }
 
 // ── Loading skeleton ──────────────────────────────────────────────────────────
@@ -194,6 +256,24 @@ const DEFAULT_NOTIFICATIONS = [
   { id: 2, title: "System status", desc: "All background tasks completed", time: "15m ago", unread: true },
   { id: 3, title: "Payment verified", desc: "$1,850 received from Stripe", time: "1h ago", unread: false },
 ];
+
+function MonitorIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+      <line x1="8" y1="21" x2="16" y2="21" />
+      <line x1="12" y1="17" x2="12" y2="21" />
+    </svg>
+  );
+}
+
+function SparklesIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <svg className={className} style={style} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+    </svg>
+  );
+}
 
 function ChevronDownIcon({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
@@ -478,15 +558,15 @@ export function AppShellLayout({
   const isTopnav = currentLayout === 'topnav';
   const isHybrid = currentLayout === 'topnav-hybrid';
 
-  let effectiveSidebarW = 'var(--sidebar-w)';
+  let effectiveSidebarW = 'var(--sidebar-w, 260px)';
   if (isTopnav) {
     effectiveSidebarW = '0px';
   } else if (isCompact) {
     effectiveSidebarW = '88px';
   } else if (isMini || isHybrid) {
-    effectiveSidebarW = sidebarHovered ? 'var(--sidebar-w)' : 'var(--sidebar-w-mini)';
+    effectiveSidebarW = sidebarHovered ? 'var(--sidebar-w, 260px)' : 'var(--sidebar-w-mini, 68px)';
   } else {
-    effectiveSidebarW = collapsed ? 'var(--sidebar-w-mini)' : 'var(--sidebar-w)';
+    effectiveSidebarW = collapsed ? 'var(--sidebar-w-mini, 68px)' : 'var(--sidebar-w, 260px)';
   }
 
   const isSidebarCollapsedState = (isMini || isHybrid) ? !sidebarHovered : (isCompact ? false : collapsed);
@@ -1129,16 +1209,6 @@ export function AppShellLayout({
               )}
             </div>
 
-            {/* Quick theme mode toggle */}
-            <button
-              type="button"
-              onClick={() => setScheme(isDark ? 'light' : 'dark')}
-              className="shell-btn"
-              title={`Theme: ${scheme}`}
-              aria-label="Toggle theme"
-            >
-              {isDark ? <SunIcon /> : <MoonIcon />}
-            </button>
 
             {/* Theme customizer button */}
             <button
@@ -1442,9 +1512,13 @@ export function AppShellLayout({
         <main
           className="shell-scroll"
           style={{
-            flex: 1, overflowY: 'auto',
+            flex: 1,
+            overflowY: 'auto',
+            overflowX: 'hidden',
             padding: 'clamp(1rem, 2.5vw, 2rem)',
             background: 'var(--background)',
+            minWidth: 0,
+            boxSizing: 'border-box',
           }}
         >
           {children}
@@ -1462,7 +1536,6 @@ export function AppShellLayout({
               background: 'rgba(0, 0, 0, 0.5)',
               backdropFilter: 'blur(4px)',
             }}
-            onClick={() => setCustomizerOpen(false)}
           />
 
           {/* Drawer container */}
@@ -1519,20 +1592,26 @@ export function AppShellLayout({
                 <span style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--foreground)', marginBottom: '8px' }}>
                   Theme Mode
                 </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                  {(["light", "dark", "system"] as const).map((m) => {
-                    const isSelected = draftScheme === m;
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                  {([
+                    { key: "light", label: "Light", icon: <SunIcon /> },
+                    { key: "dark", label: "Dark", icon: <MoonIcon /> },
+                    { key: "system", label: "System", icon: <MonitorIcon /> },
+                    { key: "default", label: "Default", icon: <SparklesIcon /> },
+                  ] as const).map(({ key, label, icon }) => {
+                    const isSelected = draftScheme === key;
                     return (
                       <button
-                        key={m}
+                        key={key}
                         type="button"
-                        onClick={() => setDraftScheme(m)}
+                        id={`theme-mode-${key}-btn`}
+                        onClick={() => setDraftScheme(key)}
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
                           alignItems: 'center',
                           gap: '6px',
-                          padding: '10px 8px',
+                          padding: '10px 4px',
                           borderRadius: 'var(--radius)',
                           border: `2px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}`,
                           background: isSelected ? 'color-mix(in oklab, var(--primary) 12%, transparent)' : 'transparent',
@@ -1540,7 +1619,6 @@ export function AppShellLayout({
                           fontSize: 'var(--text-xs)',
                           fontWeight: 500,
                           cursor: 'pointer',
-                          textTransform: 'capitalize',
                           transition: 'border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast)',
                         }}
                         onMouseEnter={(e) => {
@@ -1558,8 +1636,8 @@ export function AppShellLayout({
                           }
                         }}
                       >
-                        {m === 'light' ? <SunIcon /> : m === 'dark' ? <MoonIcon /> : <PaletteIcon />}
-                        <span>{m}</span>
+                        {icon}
+                        <span>{label}</span>
                       </button>
                     );
                   })}

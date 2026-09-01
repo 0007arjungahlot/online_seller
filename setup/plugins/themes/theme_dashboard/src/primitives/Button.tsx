@@ -38,6 +38,47 @@ const buttonVariants = cva(
   },
 );
 
+const VARIANT_INLINE: Record<string, React.CSSProperties> = {
+  default: {
+    background: 'var(--primary)',
+    color: 'var(--primary-foreground)',
+    border: '1px solid transparent',
+  },
+  secondary: {
+    background: 'var(--secondary)',
+    color: 'var(--secondary-foreground)',
+    border: '1px solid transparent',
+  },
+  outline: {
+    background: 'transparent',
+    color: 'var(--foreground)',
+    border: '1px solid var(--border)',
+  },
+  ghost: {
+    background: 'transparent',
+    color: 'var(--foreground)',
+    border: '1px solid transparent',
+  },
+  destructive: {
+    background: 'var(--destructive)',
+    color: 'var(--destructive-foreground)',
+    border: '1px solid transparent',
+  },
+  link: {
+    background: 'transparent',
+    color: 'var(--primary)',
+    border: 'none',
+    textDecoration: 'underline',
+  },
+};
+
+const SIZE_INLINE: Record<string, React.CSSProperties> = {
+  default: { height: '2.25rem', padding: '0 1rem', fontSize: 'var(--text-sm)', borderRadius: 'var(--radius)' },
+  sm: { height: '1.875rem', padding: '0 0.75rem', fontSize: 'var(--text-xs)', borderRadius: 'calc(var(--radius) - 2px)' },
+  lg: { height: '2.5rem', padding: '0 1.25rem', fontSize: 'var(--text-base)', borderRadius: 'var(--radius)' },
+  icon: { height: '2.25rem', width: '2.25rem', padding: 0, borderRadius: 'var(--radius)' },
+};
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
@@ -45,12 +86,32 @@ export interface ButtonProps
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, style, ...props }, ref) => {
+  ({ className, variant = 'default', size = 'default', style, ...props }, ref) => {
+    const vKey = (variant as string) || 'default';
+    const sKey = (size as string) || 'default';
+
+    const mergedStyle: React.CSSProperties = {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '0.5rem',
+      fontWeight: 500,
+      fontFamily: 'var(--font-sans)',
+      cursor: 'pointer',
+      userSelect: 'none',
+      whiteSpace: 'nowrap',
+      transition: 'all var(--transition-fast)',
+      boxSizing: 'border-box',
+      ...VARIANT_INLINE[vKey],
+      ...SIZE_INLINE[sKey],
+      ...style,
+    };
+
     return (
       <button
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        style={style}
+        style={mergedStyle}
         {...props}
       />
     );

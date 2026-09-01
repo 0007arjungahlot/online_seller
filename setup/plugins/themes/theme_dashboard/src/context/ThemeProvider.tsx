@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 
 export type ThemeTemplate = 'apex-dashboard' | 'apexdashboard-shadcn';
-export type ColorScheme = 'light' | 'dark' | 'system';
+export type ColorScheme = 'light' | 'dark' | 'system' | 'default';
 
 export interface ThemeContextValue {
   scheme: ColorScheme;
@@ -113,16 +113,30 @@ export function ThemeProvider({
   }, []);
 
   useEffect(() => {
-    const getSystemScheme = (): 'light' | 'dark' => {
+    const getSystemOSScheme = (): 'light' | 'dark' => {
+      if (typeof window !== 'undefined' && window.matchMedia) {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      return 'light';
+    };
+
+    const getDayNightScheme = (): 'light' | 'dark' => {
       const hour = new Date().getHours();
       return hour >= 6 && hour < 18 ? 'light' : 'dark';
     };
 
     const resolve = () => {
-      const resolved =
-        scheme === 'system'
-          ? getSystemScheme()
-          : scheme;
+      let resolved: 'light' | 'dark';
+      if (scheme === 'default') {
+        resolved = getDayNightScheme();
+      } else if (scheme === 'system') {
+        resolved = getSystemOSScheme();
+      } else if (scheme === 'dark') {
+        resolved = 'dark';
+      } else {
+        resolved = 'light';
+      }
+
       setResolvedScheme(resolved);
       document.documentElement.classList.toggle('dark',  resolved === 'dark');
       document.documentElement.classList.toggle('light', resolved === 'light');
@@ -135,8 +149,27 @@ export function ThemeProvider({
     };
 
     resolve();
-    const interval = setInterval(resolve, 60000);
-    return () => clearInterval(interval);
+
+    let mql: MediaQueryList | null = null;
+    let mqlListener: ((e: MediaQueryListEvent) => void) | null = null;
+
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      mql = window.matchMedia('(prefers-color-scheme: dark)');
+      mqlListener = () => {
+        if (scheme === 'system') {
+          resolve();
+        }
+      };
+      mql.addEventListener('change', mqlListener);
+    }
+
+    const interval = setInterval(resolve, 30000);
+    return () => {
+      clearInterval(interval);
+      if (mql && mqlListener) {
+        mql.removeEventListener('change', mqlListener);
+      }
+    };
   }, [scheme]);
 
   const setScheme = useCallback((s: ColorScheme) => {
@@ -151,7 +184,7 @@ export function ThemeProvider({
 
   const cycleTheme = useCallback(() => {
     setSchemeState((prev) => {
-      const next = prev === 'light' ? 'dark' : prev === 'dark' ? 'system' : 'light';
+      const next: ColorScheme = prev === 'light' ? 'dark' : prev === 'dark' ? 'system' : prev === 'system' ? 'default' : 'light';
       try { localStorage.setItem('apex-theme', next); } catch {}
       return next;
     });

@@ -56,20 +56,20 @@ export function MetricCard({
         background: 'var(--card)',
         color: 'var(--card-foreground)',
         border: '1px solid var(--border)',
-        borderRadius: 'calc(var(--radius) + 4px)',
+        borderRadius: 'calc(var(--radius, 0.5rem) + 4px)',
         padding: 'var(--card-padding, 1.35rem 1.5rem)',
-        boxShadow: 'var(--shadow-sm)',
+        boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.1))',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        height: '100%',
+        width: '100%',
+        minWidth: 0,
         minHeight: '135px',
         boxSizing: 'border-box',
         gap: '0.85rem',
         cursor: onClick ? 'pointer' : undefined,
-        transition: 'all var(--transition-fast)',
+        transition: 'box-shadow 150ms ease, border-color 150ms ease',
       }}
-      className={`hover:shadow-md hover:border-[var(--primary)] ${className ?? ''}`}
     >
       {/* Top row: Title on left, Prominent Icon Badge on right */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
@@ -120,8 +120,8 @@ export function MetricCard({
       </div>
 
       {/* Footer row: Change badge + Sparkline */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginTop: 'auto' }}>
-        {change !== undefined && (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginTop: 'auto', width: '100%' }}>
+        {change !== undefined ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
             <span
               style={{
@@ -134,19 +134,22 @@ export function MetricCard({
                 background: `color-mix(in oklch, ${changeColor} 14%, transparent)`,
                 borderRadius: 'calc(var(--radius) - 2px)',
                 padding: '2px 8px',
+                whiteSpace: 'nowrap',
               }}
             >
               {isPositive ? '▲' : '▼'} {Math.abs(change).toFixed(1)}%
             </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
-              {description}
-            </span>
+            {description && (
+              <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)', whiteSpace: 'nowrap' }}>
+                {description}
+              </span>
+            )}
           </div>
-        )}
+        ) : <div />}
 
         {sparkline && sparkline.length > 1 && (
-          <div style={{ width: '45%', minWidth: '4.5rem', marginLeft: 'auto' }}>
-            <SparkLine data={sparkline} color={sparkColor} height={32} />
+          <div style={{ width: '80px', height: '28px', flexShrink: 0, marginLeft: 'auto' }}>
+            <SparkLine data={sparkline} color={sparkColor} height={28} />
           </div>
         )}
       </div>

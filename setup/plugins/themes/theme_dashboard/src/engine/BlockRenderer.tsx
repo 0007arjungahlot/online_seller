@@ -85,24 +85,24 @@ function SectionHeaderRenderer({ block }: { block: SectionHeaderBlock }): React.
   return (
     <div
       style={{
-        paddingTop: 'var(--space-4)',
-        paddingBottom: 'var(--space-2)',
+        paddingTop: '0.75rem',
+        paddingBottom: '0.75rem',
         borderBottom: '1px solid var(--border)',
-        marginBottom: 'var(--space-4)',
       }}
     >
       <h2
         style={{
-          fontSize: 'var(--text-lg)',
-          fontWeight: 'var(--font-semibold)',
+          fontSize: '1.125rem',
+          fontWeight: 600,
           color: 'var(--foreground)',
           margin: 0,
+          letterSpacing: '-0.01em',
         }}
       >
         {block.title}
       </h2>
       {block.subtitle && (
-        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--muted-foreground)', margin: '4px 0 0' }}>
+        <p style={{ fontSize: '0.8125rem', color: 'var(--muted-foreground)', margin: '4px 0 0' }}>
           {block.subtitle}
         </p>
       )}
